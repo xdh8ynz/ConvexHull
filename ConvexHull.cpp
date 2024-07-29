@@ -12,6 +12,7 @@
 #include <math.h>
 #include <locale.h>
 #include <typeinfo>
+#include <locale.h>
 
 const double EPSILON = 1e-10;
 
@@ -904,6 +905,8 @@ int main(int argc, char* argv[])
     std::vector <struct plane> planes, planes1, planes2;
     float A, B, C, D;
     std::vector<struct name_point> vertices_and_name, vertices_and_name1, vertices_and_name2;
+
+    setlocale(0, "");
 
     // Пользователь не ввёл имя файла ==> ввод с консоли
     if (argc <= 1)
