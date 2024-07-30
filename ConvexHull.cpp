@@ -1,1288 +1,1485 @@
-/***********************************************************************
+/*********************************************************************************
 
-          ПОСТРОЕНИЕ ВЫПУКЛОЙ ОБОЛОЧКИ КОНЕЧНОГО МНОЖЕСТВА
-                  ТОЧЕК В ТРЕХМЕРНОМ ПРОСТРАНСТВЕ
+              РџСЂРѕРіСЂР°РјРјР°, СЂРµС€Р°СЋС‰Р°СЏ Р·Р°РґР°С‡Сѓ РїРѕСЃС‚СЂРѕРµРЅРёСЏ РІС‹РїСѓРєР»РѕР№ РѕР±РѕР»РѕС‡РєРё
+                РєРѕРЅРµС‡РЅРѕРіРѕ РјРЅРѕР¶РµСЃС‚РІР° С‚РѕС‡РµРє РІ С‚СЂС‘С…РјРµСЂРЅРѕРј РїСЂРѕСЃС‚СЂР°РЅСЃС‚РІРµ.
 
-***********************************************************************/
+
+**********************************************************************************/
+
 
 #include <iostream>
 #include <vector>
+#include <string>
 #include <fstream>
+#include <cmath>
+#include <numeric>
 #include <algorithm>
+#include <iomanip>
+#include <stdlib.h>
 #include <math.h>
-#include <locale.h>
-#include <typeinfo>
-#include <locale.h>
 
-const double EPSILON = 1e-10;
+#define EPS 0.001
 
-struct point
+using namespace std;
+
+
+// Р¤СѓРЅРєС†РёСЏ, СЂРµР°Р»РёР·СѓСЋС‰Р°СЏ РІС‹С‡РёСЃР»РµРЅРёРµ РќРћР” РґРІСѓС… С‡РёСЃРµР»,
+// РёСЃРїРѕР»СЊР·СѓСЋС‰Р°СЏ РѕСЃС‚Р°С‚РѕРє РѕС‚ РґРµР»РµРЅРёСЏ
+long long int nod(long long int a, long long int b)
 {
-    int x, y, z;
-    bool operator<(const point &p)const
+    while (1)
     {
-        return (x<p.x) || (x==p.x && y<p.y) || (x==p.x && y==p.y && z<p.z);
-    }
-};
-
-struct plane
-{
-    float A, B, C, D;
-    int sign;
-    bool operator<(const plane &p)const
-    {
-        return (A < p.A) || (A==p.A && B<p.B) ||
-        (A==p.A && B==p.B && C<p.C) || (A==p.A && B==p.B && C==p.C && D<p.D);
-    }
-};
-
-// Структура, используемая в задании B2:
-// одно поле - имя точки, второе - координаты
-struct name_point
-{
-    std::string name;
-    struct point point_;
-};
-
-
-// Функция, реализующая нахождение определителя
-float determinant(float a[3][3])
-{
-    float det = 1.0;
-    for (int i=0; i<3; ++i)
-    {
-        int p = i;
-        for (int j=i+1; j<3; ++j)
-        {
-            if (fabs(a[j][i]) > fabs(a[p][i]))
-            {
-                p = j;
-            }
-        }
-        if (p != i)
-        {
-            std::swap(a[i], a[p]);
-            det *= -1;
-        }
-        if (a[i][i] == 0)
-        {
-            return 0;
-        }
-        det *= a[i][i];
-        for (int j=i+1; j<3; j++)
-        {
-            float f = a[j][i]/a[i][i];
-            for (int k=i+1; k<3; k++)
-            {
-                a[j][k] -= f * a[i][k];
-            }
-        }
-    }
-    return det;
-}
-
-
-// Функция, реализующая нахождение уравнения плоскости, проходящей через 3 точки
-void get_the_equation_of_the_plane(struct point Q, struct point W, struct point E,
-                                   struct plane* tmp)
-{
-    float a1, b1, c1, a2, b2, c2;
-    // Найдем координаты направляющих векторов
-    a1 = W.x - Q.x;
-    b1 = W.y - Q.y;
-    c1 = W.z - Q.z;
-    a2 = E.x - Q.x;
-    b2 = E.y - Q.y;
-    c2 = E.z - Q.z;
-    // Найдем отношения направления векторов нормали
-    (tmp->A) = b1*c2 - b2*c1;
-    (tmp->B) = a2*c1 - a1*c2;
-    (tmp->C) = a1*b2 - b1*a2;
-    (tmp->D) = -((tmp->A) * Q.x + (tmp->B)*Q.y + (tmp->C)*Q.z);
-    // Рассматриваем крайний случай: D = -0
-    if (tmp->D == -0)
-    {
-        if ((tmp->A) != 0)
-        {
-            tmp->A *= -1;
-        }
-        if ((tmp->B) != 0)
-        {
-            tmp->B *= -1;
-        }
-        if ((tmp->C) != 0)
-        {
-            tmp->C *= -1;
-        }
-        tmp->D *= -1;
+        if (a == 0)
+            return b;
+        b %= a;
+        if (b == 0)
+            return a;
+        a %= b;
     }
 }
 
 
-// Функция, реализующая построение многогранника, как множество
-// решений системы линейных неравенств (граней многогранника)
-void build_a_polyhedron(int number_of_vertex,
-                        std::vector <struct point> points,
-                        std::vector <struct plane> &equation_of_the_plane)
+// Р¤СѓРЅРєС†РёСЏ, СЂРµР°Р»РёР·СѓСЋС‰Р°СЏ РІС‹С‡РёСЃР»РµРЅРёРµ РќРћРљ РґРІСѓС… С‡РёСЃРµР»
+long long int nok(long long int a, long long int b)
 {
-    float tmp_det[3][3];
-    struct point Q, W, E, R;
-    struct plane tmp_plane, tmp;
+    return (a*b)/nod(a,b);
+}
 
-    for (int i=0; i<number_of_vertex; ++i)
+// Р’СЃРїРѕРјРѕРіР°С‚РµР»СЊРЅР°СЏ С„СѓРЅРєС†РёСЏ РґР»СЏ РІС‹С‡РёСЃР»РµРЅРёСЏ РќРћРљ РЅРµСЃРєРѕР»СЊРєРёС… С‡РёСЃРµР»
+long long int lcm_(long long int a, long long int b)
+{
+    long long int tmp = nod(a,b);
+    return tmp ? (a / tmp * b) : 0;
+}
+
+
+//********Р’РЎРџРћРњРћР“РђРўР•Р›Р¬РќР«Р• Р¤РЈРќРљР¦РР Р”Р›РЇ Р—РђР”РђРќРРЇ A*************//
+
+// Р¤СѓРЅРєС†РёСЏ, СЂРµР°Р»РёР·СѓСЋС‰Р°СЏ РЅР°С…РѕР¶РґРµРЅРёРµ РѕРїСЂРµРґРµР»РёС‚РµР»СЏ (РјРµС‚РѕРґ Р›Р°РїР»Р°СЃР°)
+long long determinant(long long** matrix, int n)
+{
+	long long det = 0;
+	long long sign = 1;
+
+	// Р‘Р°Р·РѕРІС‹Р№ СЃР»СѓС‡Р°Р№: РјР°С‚СЂРёС†Р° 1x1
+	if (n == 1)
     {
-        Q = points[i];
-        for (int j=0; j<number_of_vertex; ++j)
-        {
-            W = points[j];
-            for (int k=0; k<number_of_vertex; ++k)
+		det = matrix[0][0];
+	}
+	// Р‘Р°Р·РѕРІС‹Р№ СЃР»СѓС‡Р°Р№: РјР°С‚СЂРёС†Р° 2x2
+	else if (n == 2)
+	{
+		det = (matrix[0][0] * matrix[1][1])
+			- (matrix[0][1] * matrix[1][0]);
+	}
+
+	// Р РµРєСѓСЂСЃРёРІРЅР°СЏ РѕР±СЂР°Р±РѕС‚РєР° РѕСЃС‚Р°РІС€РёС…СЃСЏ СЃР»СѓС‡Р°СЏС…
+	else
+	{
+		for (int i = 0; i < n; i++)
+		{
+			long long** cofactor = new long long* [n - 1];
+			for (int j = 0; j < n - 1; j++)
             {
-                E = points[k];
+				cofactor[j] = new long long int[n - 1];
+			}
+			long long sub_i = 0, sub_j = 0;
+			for (int j = 1; j < n; j++)
+			{
+				for (int k = 0; k < n; k++)
+				{
+					if (k == i)
+					{
+						continue;
+					}
+					cofactor[sub_i][sub_j] = matrix[j][k];
+					sub_j++;
+				}
+				sub_i++;
+				sub_j = 0;
+			}
 
-                // Посчитаем определитель матрицы,
-                // в которой записаны координаты двух направляющих векторов.
-                tmp_det[0][0] = W.x - Q.x;
-                tmp_det[0][1] = W.y - Q.y;
-                tmp_det[0][2] = W.z - Q.z;
+			det += sign * matrix[0][i]
+				* determinant(cofactor, n - 1);
+			sign = -sign;
+			for (int j = 0; j < n - 1; j++)
+            {
+				delete[] cofactor[j];
+			}
+			delete[] cofactor;
+		}
+	}
 
-                tmp_det[1][0] = E.x - Q.x;
-                tmp_det[1][1] = E.y - Q.y;
-                tmp_det[1][2] = E.z - Q.z;
+	return det;
+}
 
-                tmp_det[2][0] = 1;
-                tmp_det[2][1] = 1;
-                tmp_det[2][2] = 1;
+// Р¤СѓРЅРєС†РёСЏ, СЂРµР°Р»РёР·СѓСЋС‰Р°СЏ РїРѕРёСЃРє РєРѕСЌС„С„РёС†РёРµРЅС‚РѕРІ С…Р°СЂР°РєС‚РµСЂРёСЃС‚РёС‡РµСЃРєРѕРіРѕ РјРЅРѕРіРѕС‡Р»РµРЅР°
+void search_for_coefficients(vector <vector <long long int>> A,
+                             vector <long long int> &polynom, int n, long long int zn)
+{
+    int pos = 0, flag = n - 1, st = 0;
+    long long int S = 0;
 
-                float det = determinant(tmp_det);
+    if (n % 2 == 0)
+    {
+        st = 1;
+    }
 
-                // Определитель != 0 ==> точки (Q, W, E) не лежат на одной прямой
-                if (det != 0)
+    if (st == 1)
+        polynom[pos++] = 1;
+    else
+        polynom[pos++] = -1;
+
+    // S1 = tr(A)
+    for (int i=0; i<n; ++i)
+    {
+        S += A[i][i];
+    }
+    if (st == 1)
+        S *= -1;
+    polynom[pos++] = S;
+
+    // S2 - СЃСѓРјРјР° РіР»Р°РІРЅС‹С… РјРёРЅРѕСЂРѕРІ 2x2
+    if (flag == 0)
+        return;
+    S = 0;
+    for (int i=0; i<n; ++i)
+    {
+        for (int j=i+1; j<n; ++j)
+        {
+            long long** a2 = new long long* [2];
+            for (int i = 0; i < 2; i++)
+            {
+                a2[i] = new long long[2];
+            }
+
+            a2[0][0] = A[i][i];
+            a2[0][1] = A[i][j];
+            a2[1][0] = A[j][i];
+            a2[1][1] = A[j][j];
+            S += determinant(a2, 2);
+        }
+    }
+    if (st == 0)
+        S *= -1;
+    polynom[pos++] = S;
+    flag -= 1;
+
+    // S3 - СЃСѓРјРјР° РіР»Р°РІРЅС‹С… РјРёРЅРѕСЂРѕРІ 3x3
+    if (flag == 0)
+        return;
+    S = 0;
+    for (int i=0; i<n; ++i)
+    {
+        for (int j=i+1; j<n; ++j)
+        {
+            for (int k=j+1; k<n; ++k)
+            {
+                long long** a3 = new long long* [3];
+                for (int i = 0; i < 3; i++)
                 {
-                    //std::cout << Q.x << " " <<
-                    //Q.y << " " << Q.z << "\n";
-                    //std::cout << W.x << " " <<
-                    //W.y << " " << W.z << "\n";
-                    //std::cout << E.x << " " <<
-                    //E.y << " " << E.z << "\n";
-                    //std::cout << "-----------\n";
+                    a3[i] = new long long[3];
+                }
+                a3[0][0] = A[i][i]; a3[0][1] = A[i][j]; a3[0][2] = A[i][k];
+                a3[1][0] = A[j][i]; a3[1][1] = A[j][j]; a3[1][2] = A[j][k];
+                a3[2][0] = A[k][i]; a3[2][1] = A[k][j]; a3[2][2] = A[k][k];
+                S += determinant(a3,3);
+            }
+        }
+    }
+    if (st == 1)
+        S *= -1;
+    polynom[pos++] = S;
+    flag -= 1;
 
-                    // Строим уравнение плоскости, проходящей через 3 точки
-                    get_the_equation_of_the_plane(Q, W, E, &tmp_plane);
-
-                    // Возможен случай, когда A = B = C = D == 0, в таком случае
-                    // невозможно построить плоскость через точки Q, W, E
-                    if (!(((tmp_plane.A==0)&& (tmp_plane.B==0) && (tmp_plane.C==0)
-                         && (tmp_plane.D == 0))))
+    // S4 - СЃСѓРјРјР° РіР»Р°РІРЅС‹С… РјРёРЅРѕСЂРѕРІ РїРѕСЂСЏРґРєР° 4x4
+    if (flag == 0)
+        return;
+    S = 0;
+    for (int i=0; i<n; ++i)
+    {
+        for (int j=i+1; j<n; ++j)
+        {
+            for (int k=j+1; k<n; ++k)
+            {
+                for (int m=k+1; m<n; ++m)
+                {
+                    long long** a4 = new long long* [4];
+                    for (int i = 0; i < 4; i++)
                     {
-                        // Определяем положение точек относительно плоскости
-                        // (все они должны лежать в этой плоскости)
-                        // и знак неравенства <= или >=
-                        int cnt_p=0, cnt_n=0, result=0, z=0;
-                        for (int r=0; r<number_of_vertex; ++r)
+                        a4[i] = new long long[4];
+                    }
+                    a4[0][0] = A[i][i]; a4[0][1] = A[i][j]; a4[0][2] = A[i][k]; a4[0][3] = A[i][m];
+                    a4[1][0] = A[j][i]; a4[1][1] = A[j][j]; a4[1][2] = A[j][k]; a4[1][3] = A[j][m];
+                    a4[2][0] = A[k][i]; a4[2][1] = A[k][j]; a4[2][2] = A[k][k]; a4[2][3] = A[k][m];
+                    a4[3][0] = A[m][i]; a4[3][1] = A[m][j]; a4[3][2] = A[m][k]; a4[3][3] = A[m][m];
+                    S += determinant(a4,4);
+                }
+            }
+        }
+    }
+    if (st == 0)
+        S *= -1;
+    polynom[pos++] = S;
+    flag -= 1;
+
+    // S5 - СЃСѓРјРјР° РіР»Р°РІРЅС‹С… РјРёРЅРѕСЂРѕРІ РїРѕСЂСЏРґРєР° 5x5
+    if (flag == 0)
+    {
+        return;
+    }
+    S = 0;
+    for (int i=0; i<n; ++i)
+    {
+        for (int j=i+1; j<n; ++j)
+        {
+            for (int k=j+1; k<n; ++k)
+            {
+                for (int m=k+1; m<n; ++m)
+                {
+                    for (int l=m+1; l<n; ++l)
+                    {
+                        long long** a5 = new long long* [5];
+                        for (int i = 0; i < 5; i++)
                         {
-                            if ((r!=i) && (r!=j) && (r!=k))
+                            a5[i] = new long long[5];
+                        }
+                        a5[0][0] = A[i][i]; a5[0][1] = A[i][j]; a5[0][2] = A[i][k]; a5[0][3] = A[i][m]; a5[0][4] = A[i][l];
+                        a5[1][0] = A[j][i]; a5[1][1] = A[j][j]; a5[1][2] = A[j][k]; a5[1][3] = A[j][m]; a5[1][4] = A[j][l];
+                        a5[2][0] = A[k][i]; a5[2][1] = A[k][j]; a5[2][2] = A[k][k]; a5[2][3] = A[k][m]; a5[2][4] = A[k][l];
+                        a5[3][0] = A[m][i]; a5[3][1] = A[m][j]; a5[3][2] = A[m][k]; a5[3][3] = A[m][m]; a5[3][4] = A[m][l];
+                        a5[4][0] = A[l][i]; a5[4][1] = A[l][j]; a5[4][2] = A[l][k]; a5[4][3] = A[l][m]; a5[4][4] = A[l][l];
+                        S += determinant(a5,5);
+                    }
+                }
+            }
+        }
+    }
+    if (st == 1)
+        S *= -1;
+    polynom[pos++] = S;
+    flag -= 1;
+
+    // S6 - СЃСѓРјРјР° РіР»Р°РІРЅС‹С… РјРёРЅРѕСЂРѕРІ РїРѕСЂСЏРґРєР° 6x6
+    if (flag == 0)
+    {
+        return;
+    }
+    S = 0;
+    for (int i=0; i<n; ++i)
+    {
+        for (int j=i+1; j<n; ++j)
+        {
+            for (int k=j+1; k<n; ++k)
+            {
+                for (int m=k+1; m<n; ++m)
+                {
+                    for (int l=m+1; l<n; ++l)
+                    {
+                        for (int o=l+1; o<n; ++o)
+                        {
+                            long long** a6 = new long long* [6];
+                            for (int i = 0; i < 6; i++)
                             {
-                                R = points[r];
-                                result = (tmp_plane.A * R.x) + (tmp_plane.B * R.y)
-                                + (tmp_plane.C * R.z) + (tmp_plane.D);
+                                a6[i] = new long long[6];
+                            }
+                            a6[0][0] = A[i][i]; a6[0][1] = A[i][j]; a6[0][2] = A[i][k]; a6[0][3] = A[i][m]; a6[0][4] = A[i][l]; a6[0][5] = A[i][o];
+                            a6[1][0] = A[j][i]; a6[1][1] = A[j][j]; a6[1][2] = A[j][k]; a6[1][3] = A[j][m]; a6[1][4] = A[j][l]; a6[1][5] = A[j][o];
+                            a6[2][0] = A[k][i]; a6[2][1] = A[k][j]; a6[2][2] = A[k][k]; a6[2][3] = A[k][m]; a6[2][4] = A[k][l]; a6[2][5] = A[k][o];
+                            a6[3][0] = A[m][i]; a6[3][1] = A[m][j]; a6[3][2] = A[m][k]; a6[3][3] = A[m][m]; a6[3][4] = A[m][l]; a6[3][5] = A[m][o];
+                            a6[4][0] = A[l][i]; a6[4][1] = A[l][j]; a6[4][2] = A[l][k]; a6[4][3] = A[l][m]; a6[4][4] = A[l][l]; a6[4][5] = A[l][o];
+                            a6[5][0] = A[o][i]; a6[5][1] = A[o][j]; a6[5][2] = A[o][k]; a6[5][3] = A[o][m]; a6[5][4] = A[o][l]; a6[5][5] = A[o][o];
+                            S += determinant(a6,6);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (st == 0)
+        S *= -1;
+    polynom[pos++] = S;
+    flag -= 1;
 
-                                if (result <= 0)
-                                    cnt_n++;
-                                else
-                                    cnt_p++;
-
+    // S7 - СЃСѓРјРјР° РіР»Р°РІРЅС‹С… РјРёРЅРѕСЂРѕРІ РїРѕСЂСЏРґРєР° 7x7
+    if (flag == 0)
+        return;
+    S = 0;
+    for (int i=0; i<n; ++i)
+    {
+        for (int j=i+1; j<n; ++j)
+        {
+            for (int k=j+1; k<n; ++k)
+            {
+                for (int m=k+1; m<n; ++m)
+                {
+                    for (int l=m+1; l<n; ++l)
+                    {
+                        for (int o=l+1; o<n; ++o)
+                        {
+                            for (int p=o+1; p<n; ++p)
+                            {
+                                long long** a7 = new long long* [7];
+                                for (int i = 0; i < 7; i++)
+                                {
+                                    a7[i] = new long long[7];
+                                }
+                                a7[0][0] = A[i][i]; a7[0][1] = A[i][j]; a7[0][2] = A[i][k]; a7[0][3] = A[i][m]; a7[0][4] = A[i][l]; a7[0][5] = A[i][o]; a7[0][6] = A[i][p];
+                                a7[1][0] = A[j][i]; a7[1][1] = A[j][j]; a7[1][2] = A[j][k]; a7[1][3] = A[j][m]; a7[1][4] = A[j][l]; a7[1][5] = A[j][o]; a7[1][6] = A[j][p];
+                                a7[2][0] = A[k][i]; a7[2][1] = A[k][j]; a7[2][2] = A[k][k]; a7[2][3] = A[k][m]; a7[2][4] = A[k][l]; a7[2][5] = A[k][o]; a7[2][6] = A[k][p];
+                                a7[3][0] = A[m][i]; a7[3][1] = A[m][j]; a7[3][2] = A[m][k]; a7[3][3] = A[m][m]; a7[3][4] = A[m][l]; a7[3][5] = A[m][o]; a7[3][6] = A[m][p];
+                                a7[4][0] = A[l][i]; a7[4][1] = A[l][j]; a7[4][2] = A[l][k]; a7[4][3] = A[l][m]; a7[4][4] = A[l][l]; a7[4][5] = A[l][o]; a7[4][6] = A[l][p];
+                                a7[5][0] = A[o][i]; a7[5][1] = A[o][j]; a7[5][2] = A[o][k]; a7[5][3] = A[o][m]; a7[5][4] = A[o][l]; a7[5][5] = A[o][o]; a7[5][6] = A[o][p];
+                                a7[6][0] = A[p][i]; a7[6][1] = A[p][j]; a7[6][2] = A[p][k]; a7[6][3] = A[p][m]; a7[6][4] = A[p][l]; a7[6][5] = A[p][o]; a7[6][6] = A[p][p];
+                                S += determinant(a7,7);
                             }
                         }
-                        // Определим знак неравенства
-                        if (cnt_n == number_of_vertex-3)
-                        {
-                            z = -1; // <=
-                        }
-                        if (cnt_p == number_of_vertex-3)
-                        {
-                            z = 1; // >=
-                        }
-                        tmp_plane.sign = z;
 
-                        // Проверим, была ли добавлена рассматриваемая плоскость ранее
-                        // (чтобы система не содержала линейно зависимых неравенствах)
-                        if ((z==1) || (z==-1))
+                    }
+                }
+            }
+        }
+    }
+    if (st == 1)
+        S *= -1;
+    polynom[pos++] = S;
+    flag -= 1;
+
+    // S8 - СЃСѓРјРјР° РіР»Р°РІРЅС‹С… РјРёРЅРѕСЂРѕРІ РїРѕСЂСЏРґРєР° 8x8
+    if (flag == 0)
+        return;
+    S = 0;
+    for (int i=0; i<n; ++i)
+    {
+        for (int j=i+1; j<n; ++j)
+        {
+            for (int k=j+1; k<n; ++k)
+            {
+                for (int m=k+1; m<n; ++m)
+                {
+                    for (int l=m+1; l<n; ++l)
+                    {
+                        for (int o=l+1; o<n; ++o)
                         {
-                            int cnt=0, flag=1, result=0;
-                            for (int r=0; r<equation_of_the_plane.size(); ++r)
+                            for (int p=o+1; p<n; ++p)
                             {
-                                cnt = result = 0;
-                                tmp = equation_of_the_plane[r];
-                                // Подставляем координаты точки Q в уравнение плоскости
-                                result = tmp.A * Q.x + tmp.B * Q.y + tmp.C * Q.z + tmp.D;
-                                if (result == 0)
-                                    cnt++;
-                                // Подставляем координаты точки W в уравнение плоскости
-                                result = tmp.A * W.x + tmp.B * W.y + tmp.C * W.z + tmp.D;
-                                if (result == 0)
-                                    cnt++;
-                                // Подставляем координаты точки E в уравнение плоскости
-                                result = tmp.A * E.x + tmp.B * E.y + tmp.C * E.z + tmp.D;
-                                if (result == 0)
-                                    cnt++;
-                                // Все три точки лежат в плоскости ==> плоскость уже рассмотрена
-                                if (cnt == 3)
+                                for (int r=p+1; r<n; ++r)
                                 {
-                                    flag = 0;
+                                    long long** a8 = new long long* [8];
+                                    for (int i = 0; i < 8; i++)
+                                    {
+                                        a8[i] = new long long[8];
+                                    }
+                                    a8[0][0] = A[i][i]; a8[0][1] = A[i][j]; a8[0][2] = A[i][k]; a8[0][3] = A[i][m]; a8[0][4] = A[i][l]; a8[0][5] = A[i][o]; a8[0][6] = A[i][p]; a8[0][7] = A[i][r];
+                                    a8[1][0] = A[j][i]; a8[1][1] = A[j][j]; a8[1][2] = A[j][k]; a8[1][3] = A[j][m]; a8[1][4] = A[j][l]; a8[1][5] = A[j][o]; a8[1][6] = A[j][p]; a8[1][7] = A[j][r];
+                                    a8[2][0] = A[k][i]; a8[2][1] = A[k][j]; a8[2][2] = A[k][k]; a8[2][3] = A[k][m]; a8[2][4] = A[k][l]; a8[2][5] = A[k][o]; a8[2][6] = A[k][p]; a8[2][7] = A[k][r];
+                                    a8[3][0] = A[m][i]; a8[3][1] = A[m][j]; a8[3][2] = A[m][k]; a8[3][3] = A[m][m]; a8[3][4] = A[m][l]; a8[3][5] = A[m][o]; a8[3][6] = A[m][p]; a8[3][7] = A[m][r];
+                                    a8[4][0] = A[l][i]; a8[4][1] = A[l][j]; a8[4][2] = A[l][k]; a8[4][3] = A[l][m]; a8[4][4] = A[l][l]; a8[4][5] = A[l][o]; a8[4][6] = A[l][p]; a8[4][7] = A[l][r];
+                                    a8[5][0] = A[o][i]; a8[5][1] = A[o][j]; a8[5][2] = A[o][k]; a8[5][3] = A[o][m]; a8[5][4] = A[o][l]; a8[5][5] = A[o][o]; a8[5][6] = A[o][p]; a8[5][7] = A[o][r];
+                                    a8[6][0] = A[p][i]; a8[6][1] = A[p][j]; a8[6][2] = A[p][k]; a8[6][3] = A[p][m]; a8[6][4] = A[p][l]; a8[6][5] = A[p][o]; a8[6][6] = A[p][p]; a8[6][7] = A[p][r];
+                                    a8[7][0] = A[r][i]; a8[7][1] = A[r][j]; a8[7][2] = A[r][k]; a8[7][3] = A[r][m]; a8[7][4] = A[r][l]; a8[7][5] = A[r][o]; a8[7][6] = A[r][p]; a8[7][7] = A[r][r];
+                                    S += determinant(a8,8);
+                                }
+                            }
+                        }
+
+                    }
+                }
+            }
+        }
+    }
+    if (st == 0)
+        S *= -1;
+    polynom[pos++] = S;
+    flag -= 1;
+
+    // S9 - СЃСѓРјРјР° РіР»Р°РІРЅС‹С… РјРёРЅРѕСЂРѕРІ РїРѕСЂСЏРґРєР° 9x9
+    if (flag == 0)
+    {
+        return;
+    }
+    S = 0;
+    for (int i=0; i<n; ++i)
+    {
+        for (int j=i+1; j<n; ++j)
+        {
+            for (int k=j+1; k<n; ++k)
+            {
+                for (int m=k+1; m<n; ++m)
+                {
+                    for (int l=m+1; l<n; ++l)
+                    {
+                        for (int o=l+1; o<n; ++o)
+                        {
+                            for (int p=o+1; p<n; ++p)
+                            {
+                                for (int r=p+1; r<n; ++r)
+                                {
+                                    for (int s=r+1; s<n; ++s)
+                                    {
+                                        long long** a9 = new long long* [9];
+                                        for (int i = 0; i < 9; i++)
+                                        {
+                                            a9[i] = new long long[9];
+                                        }
+                                        a9[0][0] = A[i][i]; a9[0][1] = A[i][j]; a9[0][2] = A[i][k]; a9[0][3] = A[i][m]; a9[0][4] = A[i][l]; a9[0][5] = A[i][o]; a9[0][6] = A[i][p]; a9[0][7] = A[i][r]; a9[0][8] = A[i][s];
+                                        a9[1][0] = A[j][i]; a9[1][1] = A[j][j]; a9[1][2] = A[j][k]; a9[1][3] = A[j][m]; a9[1][4] = A[j][l]; a9[1][5] = A[j][o]; a9[1][6] = A[j][p]; a9[1][7] = A[j][r]; a9[1][8] = A[j][s];
+                                        a9[2][0] = A[k][i]; a9[2][1] = A[k][j]; a9[2][2] = A[k][k]; a9[2][3] = A[k][m]; a9[2][4] = A[k][l]; a9[2][5] = A[k][o]; a9[2][6] = A[k][p]; a9[2][7] = A[k][r]; a9[2][8] = A[k][s];
+                                        a9[3][0] = A[m][i]; a9[3][1] = A[m][j]; a9[3][2] = A[m][k]; a9[3][3] = A[m][m]; a9[3][4] = A[m][l]; a9[3][5] = A[m][o]; a9[3][6] = A[m][p]; a9[3][7] = A[m][r]; a9[3][8] = A[m][s];
+                                        a9[4][0] = A[l][i]; a9[4][1] = A[l][j]; a9[4][2] = A[l][k]; a9[4][3] = A[l][m]; a9[4][4] = A[l][l]; a9[4][5] = A[l][o]; a9[4][6] = A[l][p]; a9[4][7] = A[l][r]; a9[4][8] = A[l][s];
+                                        a9[5][0] = A[o][i]; a9[5][1] = A[o][j]; a9[5][2] = A[o][k]; a9[5][3] = A[o][m]; a9[5][4] = A[o][l]; a9[5][5] = A[o][o]; a9[5][6] = A[o][p]; a9[5][7] = A[o][r]; a9[5][8] = A[o][s];
+                                        a9[6][0] = A[p][i]; a9[6][1] = A[p][j]; a9[6][2] = A[p][k]; a9[6][3] = A[p][m]; a9[6][4] = A[p][l]; a9[6][5] = A[p][o]; a9[6][6] = A[p][p]; a9[6][7] = A[p][r]; a9[6][8] = A[p][s];
+                                        a9[7][0] = A[r][i]; a9[7][1] = A[r][j]; a9[7][2] = A[r][k]; a9[7][3] = A[r][m]; a9[7][4] = A[r][l]; a9[7][5] = A[r][o]; a9[7][6] = A[r][p]; a9[7][7] = A[r][r]; a9[7][8] = A[r][s];
+                                        a9[8][0] = A[s][i]; a9[8][1] = A[s][j]; a9[8][2] = A[s][k]; a9[8][3] = A[s][m]; a9[8][4] = A[s][l]; a9[8][5] = A[s][o]; a9[8][6] = A[s][p]; a9[8][7] = A[s][r]; a9[8][8] = A[s][s];
+                                        S += determinant(a9,9);
+                                    }
+                                }
+                            }
+                        }
+
+                    }
+                }
+            }
+        }
+    }
+    if (st == 1)
+        S *= -1;
+    polynom[pos++] = S;
+    flag -= 1;
+
+    // S10 - СЃСѓРјРјР° РіР»Р°РІРЅС‹С… РјРёРЅРѕСЂРѕРІ 10x10 (С‚Р°РєРѕР№ РјРёРЅРѕСЂ РјРѕР¶РµС‚ Р±С‹С‚СЊ РѕРґРёРЅ,
+    // С‚.Рє. 10 - РјР°РєСЃРёРјР°Р»СЊРЅС‹Р№ СЂР°Р·РјРµСЂ РјР°С‚СЂРёС†С‹)
+    if (flag == 0)
+        return;
+    S = 0;
+    long long** a10 = new long long* [10];
+    for (int i = 0; i < 10; i++)
+    {
+        a10[i] = new long long[10];
+    }
+    a10[0][0] = A[0][0]; a10[0][1] = A[0][1]; a10[0][2] = A[0][2]; a10[0][3] = A[0][3]; a10[0][4] = A[0][4]; a10[0][5] = A[0][5]; a10[0][6] = A[0][6]; a10[0][7] = A[0][7]; a10[0][8] = A[0][8]; a10[0][9] = A[0][9];
+    a10[1][0] = A[1][0]; a10[1][1] = A[1][1]; a10[1][2] = A[1][2]; a10[1][3] = A[1][3]; a10[1][4] = A[1][4]; a10[1][5] = A[1][5]; a10[1][6] = A[1][6]; a10[1][7] = A[1][7]; a10[1][8] = A[1][8]; a10[1][9] = A[1][9];
+    a10[2][0] = A[2][0]; a10[2][1] = A[2][1]; a10[2][2] = A[2][2]; a10[2][3] = A[2][3]; a10[2][4] = A[2][4]; a10[2][5] = A[2][5]; a10[2][6] = A[2][6]; a10[2][7] = A[2][7]; a10[2][8] = A[2][8]; a10[2][9] = A[0][9];
+    a10[3][0] = A[3][0]; a10[3][1] = A[3][1]; a10[3][2] = A[3][2]; a10[3][3] = A[3][3]; a10[3][4] = A[3][4]; a10[3][5] = A[3][5]; a10[3][6] = A[3][6]; a10[3][7] = A[3][7]; a10[3][8] = A[3][8]; a10[3][9] = A[0][9];
+    a10[4][0] = A[4][0]; a10[4][1] = A[4][1]; a10[4][2] = A[4][2]; a10[4][3] = A[4][3]; a10[4][4] = A[4][4]; a10[4][5] = A[4][5]; a10[4][6] = A[4][6]; a10[4][7] = A[4][7]; a10[4][8] = A[4][8]; a10[4][9] = A[0][9];
+    a10[5][0] = A[5][0]; a10[5][1] = A[5][1]; a10[5][2] = A[5][2]; a10[5][3] = A[5][3]; a10[5][4] = A[5][4]; a10[5][5] = A[5][5]; a10[5][6] = A[5][6]; a10[5][7] = A[5][7]; a10[5][8] = A[5][8]; a10[5][9] = A[0][9];
+    a10[6][0] = A[6][0]; a10[6][1] = A[6][1]; a10[6][2] = A[6][2]; a10[6][3] = A[6][3]; a10[6][4] = A[6][4]; a10[6][5] = A[6][5]; a10[6][6] = A[6][6]; a10[6][7] = A[6][7]; a10[6][8] = A[6][8]; a10[6][9] = A[0][9];
+    a10[7][0] = A[7][0]; a10[7][1] = A[7][1]; a10[7][2] = A[7][2]; a10[7][3] = A[7][3]; a10[7][4] = A[7][4]; a10[7][5] = A[7][5]; a10[7][6] = A[7][6]; a10[7][7] = A[7][7]; a10[7][8] = A[7][8]; a10[7][9] = A[0][9];
+    a10[8][0] = A[8][0]; a10[8][1] = A[8][1]; a10[8][2] = A[8][2]; a10[8][3] = A[8][3]; a10[8][4] = A[8][4]; a10[8][5] = A[8][5]; a10[8][6] = A[8][6]; a10[8][7] = A[8][7]; a10[8][8] = A[8][8]; a10[8][9] = A[0][9];
+    a10[9][0] = A[9][0]; a10[9][1] = A[9][1]; a10[9][2] = A[9][2]; a10[9][3] = A[9][3]; a10[9][4] = A[9][4]; a10[9][5] = A[9][5]; a10[9][6] = A[9][6]; a10[9][7] = A[9][7]; a10[9][8] = A[9][8]; a10[9][9] = A[0][9];
+    S += determinant(a10,10);
+    if (st == 0)
+        S *= -1;
+    polynom[pos++] = S;
+    flag -= 1;
+    return;
+}
+
+
+// Р¤СѓРЅРєС†РёСЏ, СЂРµР°Р»РёР·СѓСЋС‰Р°СЏ РІС‹РІРѕРґ РїРѕР»РёРЅРѕРјР°
+void output_polynom(vector <long long int> polynom, long long int multiplier, int n)
+{
+    std::cout << "\nCharacteristic polynomial:\n";
+    std::cout << "F(x) = ";
+    if ((multiplier != -1) && (multiplier != 1))
+    {
+        std::cout << "1/" << multiplier << "(";
+    }
+
+    for (int i=0; i<n+1; ++i)
+    {
+        if (polynom[i] < 0)
+        {
+            if (i == 0)
+                std::cout << "-";
+            else
+                std::cout << " - ";
+        }
+        if ((polynom[i] >= 0) && (i != 0))
+        {
+            std::cout << " + ";
+        }
+        if ((polynom[i] != 1) || ((polynom[i] == 1) && (i==0)))
+        {
+            std::cout << abs(polynom[i]);
+        }
+        if (n-i != 0)
+        {
+            std::cout << "x";
+        }
+        if (n-i > 1)
+        {
+            std::cout << "^" << (n-i);
+        }
+    }
+    if (multiplier != 1)
+        std::cout << ")\n";
+    else
+        std::cout << "\n";
+
+}
+
+
+// Р¤СѓРЅРєС†РёСЏ, СЂРµР°Р»РёР·СѓСЋС‰Р°СЏ РЅР°С…РѕР¶РґРµРЅРёРµ РІСЃРµС… РґРµР»РёС‚РµР»РµР№ С‡РёСЃР»Р°
+void find_divisors(vector <long long int> &divisors, long long int a)
+{
+    for (int i=1; i*i <= a; i++)
+    {
+        if (a % i == 0)
+        {
+            if (i * i != a)
+            {
+                divisors.push_back(i);
+            }
+            divisors.push_back(a / i);
+        }
+    }
+}
+
+// РџСЂРѕРІРµСЂРєР° РЅР° С‚Рѕ, СЏРІР»СЏРµС‚СЃСЏ Р»Рё С‡РёСЃР»Рѕ 0 РІ С‚РёРїРµ double
+bool IsZero(double a)
+{
+    return a > -0.0000001 && a < 0.0000001;
+}
+
+
+//**********************************************************************//
+//*************Р’РЎРџРћРњРћР“РђРўР•Р›Р¬РќР«Р• Р¤РЈРќРљР¦РР Р”Р›РЇ Р—РђР”РђРќРРЇ B********************//
+//**********************************************************************//
+
+// Р¤СѓРЅРєС†РёСЏ, СЂРµР°Р»РёР·СѓСЋС‰Р°СЏ РІС‹РІРѕРґ РјР°С‚СЂРёС†С‹ РІ РєРѕРЅСЃРѕР»СЊ
+void output(vector <vector<long long int>> a, int n)
+{
+	std::cout << "----\n";
+	for (int i = 0; i < n; ++i)
+	{
+		for (int j = 0; j < n; ++j)
+		{
+			std::cout << a[i][j] << " ";
+		}
+		std::cout << "\n";
+	}
+}
+
+
+// Р¤СѓРЅРєС†РёСЏ, СЂРµР°Р»РёР·СѓСЋС‰Р°СЏ РјРµС‚РѕРґ Р“Р°СѓСЃСЃР°
+void gauss(vector < vector <long long int>> &matrix_double, int n)
+{
+	// Р РµР°Р»РёР·СѓРµРј РїСЂСЏРјРѕР№ С…РѕРґ РјРµС‚РѕРґР° Р“Р°СѓСЃСЃР°
+	for (int column = 0, row = 0; column < n && row < n; column++)
+	{
+		int row_pilowing = row;
+		// РС‰РµРј РѕРїРѕСЂРЅС‹Р№ СЌР»РµРјРµРЅС‚ (РјР°РєСЃРёРјР°Р»СЊРЅС‹Р№ РїРѕ РјРѕРґСѓР»СЋ РІ СЃС‚СЂРѕРєРµ)
+		for (int i = row + 1; i < n; ++i)
+		{
+			if (abs(matrix_double[i][column]) > abs(matrix_double[row_pilowing][column]))
+			{
+				row_pilowing = i;
+			}
+		}
+
+		// РћРїРѕСЂРЅС‹Р№ СЌР»РµРјРµРЅС‚ 0 ==> РїРµСЂРµС…РѕРґРёРј Рє СЃР»РµРґСѓСЋС‰РµРјСѓ СЌР»РµРјРµРЅС‚Сѓ РІ СЃС‚СЂРѕРєРµ
+		if (abs((matrix_double[row_pilowing][column])) == 0)
+			continue;
+
+		// РјРµРЅСЏРµРј СЃС‚СЂРѕРєРё РјРµСЃС‚Р°РјРё
+		for (int j = 0; j < n; ++j)
+		{
+			long long int c = matrix_double[row_pilowing][j];
+			matrix_double[row_pilowing][j] = matrix_double[row][j];
+			matrix_double[row][j] = c;
+		}
+
+		// Р”РѕРјРЅРѕР¶Р°РµРј РІСЃРµ СЃР»РµРґСѓСЋС‰РёРµ СЃС‚СЂРѕРєРё РЅР° РѕРїРѕСЂРЅС‹Р№ СЌР»РµРјРµРЅС‚
+		long long int tmp = matrix_double[row][column];
+		for (int j = row + 1; j < n; ++j)
+		{
+			for (int k = 0; k < n; ++k)
+			{
+				matrix_double[j][k] *= matrix_double[row][column];
+			}
+		}
+
+		// Р’С‹С‡РёС‚Р°РµРј РёР· РІСЃРµС… СЃР»РµРґСѓСЋС‰РёС… СЃС‚СЂРѕРє РїСЂРµРґС‹РґСѓС‰СѓСЋ (С‡С‚РѕР±С‹ РІ СЃС‚РѕР»Р±С†Рµ РѕСЃС‚Р°Р»РёСЃСЊ РЅСѓР»Рё)
+		for (int i = row + 1; i < n; ++i)
+		{
+			long long int  c = matrix_double[i][column] / matrix_double[row][column];
+			for (int j = 0; j < n; ++j)
+			{
+				matrix_double[i][j] = matrix_double[i][j] - c * matrix_double[row][j];
+			}
+		}
+		// РџРµСЂРµС…РѕРґРёРј Рє СЃР»РµРґСѓСЋС‰РµР№ СЃС‚СЂРѕРєРµ
+		++row;
+	}
+
+	// РџСЂСЏРјРѕР№ С…РѕРґ РјРµС‚РѕРґР° Р“Р°СѓСЃСЃР° Р·Р°РІРµСЂС€РµРЅ
+	// Р­Р»РµРјРµРЅС‚ РЅР° РіР»Р°РІРЅРѕР№ РґРёР°РіРѕРЅР°Р»Рё РѕС‚СЂРёС†Р°С‚РµР»СЊРЅС‹Р№ ==> Р·Р°РјРµРЅРёРј РІСЃРµ СЌР»РµРјРµРЅС‚С‹ СЃС‚СЂРѕРєРё
+	// РЅР° РїСЂРѕС‚РёРІРѕРїРѕР»РѕР¶РЅС‹Рµ
+
+	for (int j = 0; j < n; ++j)
+	{
+		if (abs(matrix_double[j][j]) == 0)
+		{
+			for (int k = 0; k < n; ++k)
+			{
+				matrix_double[j][k] *= -1;
+			}
+		}
+	}
+
+	// Р РµР°Р»РёР·СѓРµРј РѕР±СЂР°С‚РЅС‹Р№ С…РѕРґ РјРµС‚РѕРґР° Р“Р°СѓСЃСЃР°
+	for (int i = n - 1; i > 0; --i)
+	{
+		int pos = i;
+		// РќР°С…РѕРґРёРј РѕС‚Р»РёС‡РЅРѕРµ РѕС‚ РЅСѓР»СЏ Р·РЅР°С‡РµРЅРёРµ
+		if (abs(matrix_double[i][i]) == 0)
+		{
+			for (int j = i + 1; j < n; ++j)
+			{
+				if ((matrix_double[i][j]) != 0)
+				{
+					pos = j;
+					break;
+				}
+			}
+		}
+		// Р’СЃРµ СЌР»РµРјРµРЅС‚С‹ СЃС‚СЂРѕРєРё СЂР°РІРЅС‹ 0 ==> РїРµСЂРµС…РѕРґРёРј Рє РїСЂРµРґС‹РґСѓС‰РµР№
+		if ((matrix_double[i][pos]) == 0)
+		{
+			continue;
+		}
+
+		// Р”РѕРјРЅРѕР¶Р°РµРј РІСЃРµ РїСЂРµРґС‹РґСѓС‰РёРµ СЃС‚СЂРѕРєРё РЅР° РЅР°Р№РґРµРЅРЅС‹Р№ РѕРїРѕСЂРЅС‹Р№ СЌР»РµРјРµРЅС‚
+		long long int c = matrix_double[i][pos];
+		for (int j = 0; j < i; ++j)
+		{
+			for (int k = 0; k < n; ++k)
+			{
+				matrix_double[j][k] *= c;
+			}
+		}
+
+		// Р’С‹С‡РёС‚Р°РµРј РёР· РїСЂРµРґС‹РґСѓС‰РёР№ СЃС‚СЂРѕРє С‚РµРєСѓС‰СѓСЋ
+		for (int j = 0; j < i; ++j)
+		{
+			c = matrix_double[j][pos] / matrix_double[i][pos];
+			for (int k = 0; k < n; ++k)
+			{
+				matrix_double[j][k] = matrix_double[j][k] - c * matrix_double[i][k];
+			}
+		}
+	}
+}
+
+
+// Р¤СѓРЅРєС†РёСЏ, С„РѕСЂРјРёСЂСѓСЋС‰Р°СЏ Р»РёРЅРµР№РЅСѓСЋ РѕР±РѕР»РѕС‡РєСѓ РґР»СЏ РґРµР№СЃС‚РІРёС‚РµР»СЊРЅРѕРіРѕ РєРѕСЂРЅСЏ
+void create_span(vector <vector <long long int>> matrix_double, int n,
+				 vector<vector<long long int>> &span, long long int nok)
+{
+	for (int i = 0; i < n; ++i)
+	{
+		if (abs((matrix_double[i][i])) == 0)
+        {
+            vector <long long int> vect(n);
+            for (int q = 0; q < n; ++q)
+					vect[q] = 0;
+            vect[i] = 1;
+            // РџСЂРѕРІРµСЂРєР° (РІРµРєС‚РѕСЂ СѓРґРѕРІР»РµС‚РІРѕСЂСЏРµС‚ РІСЃРµРј СѓСЂР°РІРЅРµРЅРёСЏРј РЎР›РђРЈ)
+            bool flag = true;
+            for (int k = 0; k < n; ++k)
+            {
+                long long int z = 0;
+                for (int m = 0; m < n; ++m)
+                {
+                    z += matrix_double[k][m] * vect[m];
+                }
+                if (abs(z) != 0)
+                {
+                    flag = false;
+                    break;
+                }
+            }
+
+            if (flag == false)
+                continue;
+
+            //  РџСЂРѕРІРµСЂРєР° РЅР° РЅР°Р»РёС‡РёРµ С‚Р°РєРѕРіРѕ Р¶Рµ РІРµРєС‚РѕСЂР°
+            // РІ Р»РёРЅРµР№РЅРѕР№ РѕР±РѕР»РѕС‡РєРµ
+            if (find(span.begin(), span.end(), vect) != span.end())
+            {
+                continue;
+            }
+
+            // Р’РµРєС‚РѕСЂ РїСЂРѕС€С‘Р» РІСЃРµ РїСЂРѕРІРµСЂРєРё ==> РґРѕР±Р°РІР»СЏРµРј
+            // РІ Р»РёРЅРµР№РЅСѓСЋ РѕР±РѕР»РѕС‡РєСѓ
+            span.push_back(vect);
+
+        }
+        else
+        {
+            for (int j = 0; j < n; ++j)
+            {
+                if ((j != i) && ((abs(matrix_double[i][j])  != 0)))
+                {
+                    vector <long long int> vect(n);
+                    for (int q = 0; q < n; ++q)
+                        vect[q] = 0;
+                    vect[j] = abs(matrix_double[i][i])*nok;
+                    vect[i] = -vect[j] / matrix_double[i][i] * matrix_double[i][j];
+                    for (int k = 0; k < n; ++k)
+                    {
+                        if (((k != i) && (k != j)) && (((matrix_double[k][k]) != 0)))
+                        {
+                            vect[k] = -vect[j] / matrix_double[k][k] * matrix_double[k][j];
+                        }
+                    }
+
+                    // РџСЂРѕРІРµСЂРєР° РЅР° РЅСѓР»РµРІРѕР№ РІРµРєС‚РѕСЂ
+                    int count_zero = 0;
+                    for (int k = 0; k < n; ++k)
+                    {
+                        if (abs(vect[k]) == 0)
+                        {
+                            count_zero++;
+                        }
+                    }
+                    if (count_zero == n)
+                        continue;
+
+                    // РџСЂРѕРІРµСЂРєР° РЅР° РІРѕР·РјРѕРјРѕР¶РЅРѕСЃС‚СЊ СЃРѕРєСЂР°С‚РёС‚СЊ РІРµРєС‚РѕСЂ РЅР° РѕРґРЅСѓ РёР· РєРѕРѕСЂРґРёРЅР°С‚
+                    for (int k=0; k<n; ++k)
+                    {
+                        if (vect[k] != 0)
+                        {
+                            bool flag = true;
+                            long long int c = vect[k];
+                            for (int m=0; m<n; ++m)
+                            {
+                                if (vect[m] % c != 0)
+                                {
+                                    flag = false;
                                     break;
                                 }
                             }
-                            // Добавляем плоскость, если она не была добавлена ранее
-                            if (flag)
+                            if (flag == true)
                             {
-                                //std::cout << tmp_plane.A << " " << tmp_plane.B << " "
-                                //<< tmp_plane.C << " " <<tmp_plane.D << "\n";
-                                //std::cout << z << "\n---------\n";
-                                equation_of_the_plane.push_back(tmp_plane);
-                            }
-                        }
-
-                    }
-
-                }
-            }
-        }
-    }
-}
-
-
-// Функция, реализующая вывод системы неравенств
-void output_inequalities(std::vector<struct plane> equation_of_the_plane)
-{
-    struct plane current_plane;
-    int i; float A, B, C, D;
-
-    // Вывод системы неравенств
-    std::cout << "\nNumber of faces: " << equation_of_the_plane.size() << "\n";
-    for (i=0; i<equation_of_the_plane.size(); ++i)
-    {
-        current_plane = equation_of_the_plane[i];
-
-        //std::cout << current_plane.A << " " << current_plane.B << " "
-        //<< current_plane.C << " " << current_plane.D << "\n";
-
-        A = current_plane.A;
-        B = current_plane.B;
-        C = current_plane.C;
-        D = current_plane.D;
-
-        // Если неравенство было со знаком >=, то меняем знак на противоположный
-        // чтобы получить нервенство со знаком <=
-        if (current_plane.sign == 1)
-        {
-            A = -A;
-            B = -B;
-            C = -C;
-            D = -D;
-        }
-
-        if (A != 0)
-        {
-            if (A != 1 && A != -1)
-                std::cout << A;
-            if (A == -1)
-                std::cout << "-";
-            std::cout << "x";
-        }
-        if (B != 0)
-        {
-            if (A != 0)
-            {
-                if (B > 0)
-                    std::cout << " + ";
-                if (B < 0)
-                    std::cout << " - ";
-            }
-            if (B != -1 && B != 1)
-                std::cout << std::fabs(B);
-            if ((B == -1) && (A == 0))
-                std::cout << "-";
-            std::cout << "y";
-        }
-        if (C != 0)
-        {
-            if (B != 0)
-            {
-                if (C > 0)
-                {
-                    std::cout << " + ";
-                }
-                if (C < 0)
-                {
-                    std::cout << " - ";
-                }
-            }
-            if ((C != -1) && (C != 1))
-                std::cout << std::fabs(C);
-            if ((C == -1) && (B == 0))
-                std::cout << "-";
-            std::cout << "z";
-        }
-        // Выведем неравенства со знаком <=
-        if (!((A == 0) && (B == 0) && (C == 0)))
-        {
-
-                std::cout << " <= ";
-                if (D != 0)
-                {
-                    D *= -1;
-                    std::cout << D;
-                }
-                else
-                    std::cout << D;
-        }
-        std::cout << "\n";
-    }
-}
-
-
-
-
-// Функция, реализующая поиск вершин многранника
-void vertex_search(std::vector<struct plane> planes, int count_of_planes, std::vector <struct point> &points)
-{
-    int x,y,z,k, cnt_s=0, cnt_n=0, numb, flag=0;
-    struct plane plane1, plane2, plane3,p;
-    struct point tmp, q;
-    float A, B, C, D;
-
-    // Перебираем по три уравнения, задающихплоскости, решаем систему уравнений,
-    // методом Крамера находим координаты точек пересечения трех рассматриваемых плоскостей
-    for (x=0; x<count_of_planes; x++)
-    {
-        plane1 = planes[x];
-
-        for (y=x+1; y<count_of_planes; y++)
-        {
-            plane2 = planes[y];
-
-
-            for (z=y+1; z<count_of_planes;z++)
-            {
-                plane3 = planes[z];
-
-
-                float det1[3][3], det2[3][3], z1, z2, c1, c2, c3, cnt = 0;
-
-
-
-                det1[0][0] = plane1.D;
-                det1[0][1] = plane2.D;
-                det1[0][2] = plane3.D;
-                det1[1][0] = plane1.B;
-                det1[1][1] = plane2.B;
-                det1[1][2] = plane3.B;
-                det1[2][0] = plane1.C;
-                det1[2][1] = plane2.C;
-                det1[2][2] = plane3.C;
-
-                z1 = determinant(det1);
-
-                det2[0][0] = plane1.A;
-                det2[0][1] = plane2.A;
-                det2[0][2] = plane3.A;
-                det2[1][0] = plane1.B;
-                det2[1][1] = plane2.B;
-                det2[1][2] = plane3.B;
-                det2[2][0] = plane1.C;
-                det2[2][1] = plane2.C;
-                det2[2][2] = plane3.C;
-
-                z2 = determinant(det2);
-
-                if (z2 != 0)
-                {
-                    c1 = z1 / z2;
-                    cnt++;
-                }
-
-
-                det1[0][0] = plane1.A;
-                det1[0][1] = plane2.A;
-                det1[0][2] = plane3.A;
-                det1[1][0] = plane1.D;
-                det1[1][1] = plane2.D;
-                det1[1][2] = plane3.D;
-                det1[2][0] = plane1.C;
-                det1[2][1] = plane2.C;
-                det1[2][2] = plane3.C;
-
-                z1 = determinant(det1);
-
-                c2 = z1 / z2;
-
-                if (z2 != 0)
-                {
-                    c2 = z1 / z2;
-                    cnt++;
-                }
-
-                det1[0][0] = plane1.A;
-                det1[0][1] = plane2.A;
-                det1[0][2] = plane3.A;
-                det1[1][0] = plane1.B;
-                det1[1][1] = plane2.B;
-                det1[1][2] = plane3.B;
-                det1[2][0] = plane1.D;
-                det1[2][1] = plane2.D;
-                det1[2][2] = plane3.D;
-
-                z1 = determinant(det1);
-
-                if (z2 != 0)
-                {
-                    c3 = z1 / z2;
-                    cnt++;
-                }
-
-                if  (cnt == 3)
-                {
-                    // Проверяем, если точка не удовлетворяет хотя бы одному неравенству из системы,
-                    // то изменяем её координаты на противоположные
-
-                    int flag1 = 0;
-
-                    int j = 0;
-
-                    for (j=0; j<planes.size(); ++j)
-                    {
-                        struct plane tmp_plane = planes[j];
-
-                        if (tmp_plane.sign == 1)
-                        {
-                            if (!((((tmp_plane.A) * c1) + ((tmp_plane.B) * c2) + ((tmp_plane.C) * c3)) >= (-(tmp_plane.D))))
-                            {
-                                flag1 = 1;
-                                break;
-                            }
-                        }
-
-                        if (tmp_plane.sign == -1)
-                        {
-                            if (!(((((tmp_plane.A) * c1) + ((tmp_plane.B) * c2) + ((tmp_plane.C) * c3)) <= (-(tmp_plane.D)))))
-                            {
-                                flag1 = 1;
+                                for (int m=0; m<n; ++m)
+                                {
+                                    vect[m] /= c;
+                                }
                                 break;
                             }
                         }
                     }
 
-                    if (flag1 == 1)
+
+                    // РџСЂРѕРІРµСЂРєР° (РІРµРєС‚РѕСЂ СѓРґРѕРІР»РµС‚РІРѕСЂСЏРµС‚ РІСЃРµРј СѓСЂР°РІРЅРµРЅРёСЏРј РЎР›РђРЈ)
+                    bool flag = true;
+                    for (int k = 0; k < n; ++k)
                     {
-                        c1 = -c1;
-                        c2 = -c2;
-                        c3 = -c3;
-                    }
-
-                    // Проверяем, была ли точка добавлена раннее
-
-                    int flag3 = 1;
-
-                    for (int j=0; j<points.size(); ++j)
-                    {
-                        struct point tmp_point = points[j];
-                        if (((tmp_point.x) == (c1)) && ((tmp_point.y) == (c2)) && ((tmp_point.z) == (c3)))
+                        long long int z = 0;
+                        for (int m = 0; m < n; ++m)
                         {
-                            flag3 = 0;
+                            z += matrix_double[k][m] * vect[m];
+                        }
+                        if (abs(z) != 0)
+                        {
+                            flag = false;
                             break;
                         }
                     }
 
-                    struct point tmp_point;
+                    if (flag == false)
+                        continue;
 
-                    tmp_point.x = c1;
-                    tmp_point.y = c2;
-                    tmp_point.z = c3;
-
-                    //std::cout << "\n\nx,y,z = " << c1 << " " << c2 << " " << c3 << "\n\n\n";
-
-                    // Проверяем, удовлетворяет ли полученная точка всем неравенствам
-
-                    float res;
-                    int flag2 = 1;
-                    for (j=0; j<planes.size(); ++j)
+                    //  РџСЂРѕРІРµСЂРєР° РЅР° РЅР°Р»РёС‡РёРµ С‚Р°РєРѕРіРѕ Р¶Рµ РІРµРєС‚РѕСЂР°
+                    // РІ Р»РёРЅРµР№РЅРѕР№ РѕР±РѕР»РѕС‡РєРµ
+                    if (find(span.begin(), span.end(), vect) != span.end())
                     {
-                        struct plane tmp_plane = planes[j];
-                        A = tmp_plane.A;
-                        B = tmp_plane.B;
-                        C = tmp_plane.C;
-                        D = tmp_plane.D;
+                        continue;
+                    }
 
-                        if (tmp_plane.sign == -1)
-                        {
-                            D *= -1;
-                        }
-                        else
-                        {
-                            A *= -1;
-                            B *= -1;
-                            C *= -1;
-                        }
+                    // Р’РµРєС‚РѕСЂ РїСЂРѕС€С‘Р» РІСЃРµ РїСЂРѕРІРµСЂРєРё ==> РґРѕР±Р°РІР»СЏРµРј
+                    // РІ Р»РёРЅРµР№РЅСѓСЋ РѕР±РѕР»РѕС‡РєСѓ
+                    span.push_back(vect);
 
-                        res = A*c1 + B*c2 + C*c3;
-                        //std::cout << "A, B, C, D = " << A << " " << B << " " << C << " " << D << "\n";
-                        //std::cout << "A*x + B*y + C*z = " << res << "\n";
-                        if (((tmp_plane.sign == -1) && (res > D)) || ((tmp_plane.sign == 1) && (res < D)))
+                }
+                else if ((j != i) && ((abs(matrix_double[i][j])  == 0)))
+                {
+                    vector <long long int> vect(n);
+                    for (int q = 0; q < n; ++q)
+                        vect[q] = 0;
+
+                    vect[j] = nok;
+                    vect[i] = 0;
+                    for (int k = 0; k < n; ++k)
+                    {
+                        if (((k != i) && (k != j)) && (((matrix_double[k][k]) != 0)))
                         {
-                            flag2 = 0;
-                            //std::cout << "z-z\n";
+                            vect[k] = -vect[j] / matrix_double[k][k] * matrix_double[k][j];
+                        }
+                    }
+
+                    // РџСЂРѕРІРµСЂРєР° РЅР° РЅСѓР»РµРІРѕР№ РІРµРєС‚РѕСЂ
+                    int count_zero = 0;
+                    for (int k = 0; k < n; ++k)
+                    {
+                        if (abs(vect[k]) == 0)
+                        {
+                            count_zero++;
+                        }
+                    }
+                    if (count_zero == n)
+                        continue;
+
+                    // Р•СЃР»Рё РјРѕР¶РЅРѕ СЃРѕРєСЂР°С‚РёС‚СЊ РІРµРєС‚РѕСЂ РЅР° РѕРґРЅСѓ РёР· РєРѕРѕСЂРґРёРЅР°С‚ - СЃРѕРєСЂР°С‰Р°РµРј
+                    for (int k=0; k<n; ++k)
+                    {
+                        if (vect[k] != 0)
+                        {
+                            bool flag = true;
+                            long long int c = vect[k];
+                            for (int m=0; m<n; ++m)
+                            {
+                                if (vect[m] % c != 0)
+                                {
+                                    flag = false;
+                                    break;
+                                }
+                            }
+                            if (flag == true)
+                            {
+                                for (int m=0; m<n; ++m)
+                                {
+                                    vect[m] /= c;
+                                }
+                                break;
+                            }
+                        }
+                    }
+
+                    // РџСЂРѕРІРµСЂРєР° (РІРµРєС‚РѕСЂ СѓРґРѕРІР»РµС‚РІРѕСЂСЏРµС‚ РІСЃРµРј СѓСЂР°РІРЅРµРЅРёСЏРј РЎР›РђРЈ)
+                    bool flag = true;
+                    for (int k = 0; k < n; ++k)
+                    {
+                        long long int z = 0;
+                        for (int m = 0; m < n; ++m)
+                        {
+                            z += matrix_double[k][m] * vect[m];
+                        }
+                        if (abs(z) != 0)
+                        {
+                            flag = false;
                             break;
                         }
-
                     }
 
-                    //std::cout << "fl2" << flag2 << "\n";
+                    if (flag == false)
+                        continue;
 
-
-                    if (flag3 && flag2)
+                    //  РџСЂРѕРІРµСЂРєР° РЅР° РЅР°Р»РёС‡РёРµ С‚Р°РєРѕРіРѕ Р¶Рµ РІРµРєС‚РѕСЂР°
+                    // РІ Р»РёРЅРµР№РЅРѕР№ РѕР±РѕР»РѕС‡РєРµ
+                    if (find(span.begin(), span.end(), vect) != span.end())
                     {
-
-                        points.push_back(tmp_point);
+                        continue;
                     }
 
+                    // Р’РµРєС‚РѕСЂ РїСЂРѕС€С‘Р» РІСЃРµ РїСЂРѕРІРµСЂРєРё ==> РґРѕР±Р°РІР»СЏРµРј
+                    // РІ Р»РёРЅРµР№РЅСѓСЋ РѕР±РѕР»РѕС‡РєСѓ
+                    span.push_back(vect);
                 }
-
             }
-
         }
-
-    }
-
-
+	}
 }
 
-
-// Функция, реализующая вывод вершин многогранника
-void output_vertices(std::vector <struct point> points, std::vector<struct name_point> &vertices)
-{
-    int n, pos = 0, i,j, k;
-    struct point point_; std::string a;
-    struct name_point tmp_point;
-    char alf[]{'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K',
-    'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z'};
-
-    n = points.size();
-    k = -1;
-
-    std::cout << "\nNumber of vertices: " << n << "\n";
-    // Для каждой точки формируем имя (добавляя номер,
-    // если точек будет более 26)
-    for (i=0; i<n; ++i)
-    {
-        point_ = points[i];
-        if (k != -1)
-        {
-            a = alf[pos] + (char)k;
-            std::cout << a << ": ";
-        }
-        else
-        {
-            a = alf[pos];
-            std::cout << a << ": ";
-        }
-        std::cout << point_.x << " " << point_.y << " " << point_.z << "\n";
-
-        // Добавляем точку в вектор, содержащий название точки и её координату
-        tmp_point.name = a;
-        tmp_point.point_ = points[i];
-        vertices.push_back(tmp_point);
-
-        pos++;
-        if (pos == 26)
-        {
-            pos = 0;
-            k++;
-        }
-    }
-}
-
-
-// Функция, реализующая построение графа и вывод двумя способами (задание B2)
-void graph_construction_and_output(std::vector <struct plane> planes,
-                                   std::vector<struct name_point> vertices)
-{
-    // Получим вектор векторов, в котором позиция i - означает номер плоскости,
-    // а по позиции можно получить все координаты верщин, принадлежащих этой плоскости
-
-    std::vector<std::vector<std::string>> vertices_of_the_plane(planes.size());
-    std::vector<std::vector<int>> adjacency_matrix(vertices.size(),
-                                std::vector <int>(vertices.size()));
-    struct name_point tmp_point;
-    std::string point_1, point_2;
-    struct plane tmp_plane;
-    float A, B, C, D;
-    int p1, p2;
-
-    // Для каждой плоскости получим набор точек, которые ей принадлежат
-
-    for (int i=0; i<planes.size(); ++i)
-    {
-        tmp_plane = planes[i];
-        A = tmp_plane.A;
-        B = tmp_plane.B;
-        C = tmp_plane.C;
-        D = tmp_plane.D;
-        if (D != 0)
-            D = -D;
-        //std::cout << A << " " << B << " " << C << " " << D << "\n";
-        for (int j=0; j<vertices.size(); ++j)
-        {
-            tmp_point = vertices[j];
-            int result = (tmp_point.point_.x * tmp_plane.A) +
-            (tmp_point.point_.y * tmp_plane.B) + (tmp_point.point_.z * tmp_plane.C);
-            // Выполняется равенство ==> точка принадлежит плоскости
-            if (result == D)
-            {
-                vertices_of_the_plane[i].push_back(tmp_point.name);
-            }
-        }
-    }
-
-    // Создание матрицы смежности
-    for (int i=0; i<vertices_of_the_plane.size(); ++i)
-    {
-        // Две точки принадлежат ребрам ==> отмечаем в матрице смежности 1
-        for (int pos_1=0; pos_1<vertices_of_the_plane[i].size(); ++pos_1)
-        {
-            point_1 = vertices_of_the_plane[i][pos_1];
-            // Поиск позиции первой точки в матрице
-            for (int j=0; j<vertices.size(); ++j)
-            {
-                tmp_point = vertices[j];
-                if (tmp_point.name == point_1)
-                {
-                    p1 = j;
-                    break;
-                }
-            }
-            for (int pos_2=pos_1+1; pos_2<vertices_of_the_plane[i].size(); ++pos_2)
-            {
-                point_2 = vertices_of_the_plane[i][pos_2];
-                // Поиск позиции второй точки в матрице
-                for (int j=0; j<vertices.size(); ++j)
-                {
-                    tmp_point = vertices[j];
-                    if (tmp_point.name == point_2)
-                    {
-                        p2 = j;
-                        break;
-                    }
-                }
-                // Отмечаем между вершинами 1
-                adjacency_matrix[p1][p2] = 1;
-                adjacency_matrix[p2][p1] = 1;
-            }
-        }
-    }
-
-    // Вывод матрицы смежности
-    std::cout << "\nAdjacency matrix\n";
-    for (int i=0; i<vertices.size(); ++i)
-    {
-        tmp_point = vertices[i];
-        std::cout << " " << tmp_point.name;
-    }
-    std::cout << "\n";
-    for (int i=0; i<adjacency_matrix.size(); ++i)
-    {
-        tmp_point = vertices[i];
-        std::cout << tmp_point.name << " ";
-        for (int j=0; j<adjacency_matrix.size(); ++j)
-        {
-            std::cout << adjacency_matrix[i][j] << " ";
-        }
-        std::cout << "\n";
-    }
-    std::cout << "\n";
-
-    // Вывод графа во втором виде
-    for (int i=0; i < vertices_of_the_plane.size(); ++i)
-    {
-        // Выводим уравнение
-        std::cout << "Face: ";
-        A = planes[i].A;
-        B = planes[i].B;
-        C = planes[i].C;
-        D = planes[i].D;
-
-        // Если неравенство со знаком >=, меняем знак на противоположный
-        // чтобы получить неравенство со знаком <=
-        if (planes[i].sign == 1)
-        {
-            A = -A;
-            B = -B;
-            C = -C;
-            D = -D;
-        }
-
-        if (A != 0)
-        {
-            if (A != 1 && A != -1)
-                std::cout << A;
-            if (A == -1)
-                std::cout << "-";
-            std::cout << "x";
-        }
-        if (B != 0)
-        {
-            if (A != 0)
-            {
-                if (B > 0)
-                    std::cout << " + ";
-                if (B < 0)
-                    std::cout << " - ";
-            }
-            if (B != -1 && B != 1)
-                std::cout << std::fabs(B);
-            if ((B == -1) && (A == 0))
-                std::cout << "-";
-            std::cout << "y";
-
-        }
-        if (C != 0)
-        {
-            if (B != 0)
-            {
-                if (C > 0)
-                {
-                    std::cout << " + ";
-                }
-                if (C < 0)
-                {
-                    std::cout << " - ";
-                }
-            }
-            if ((C != -1) && (C != 1))
-                std::cout << std::fabs(C);
-            if ((C == -1) && (B == 0))
-                std::cout << "-";
-            std::cout << "z";
-        }
-        // Вывод неравенства со знаком <=
-        if (!((A == 0) && (B == 0) && (C == 0)))
-        {
-                std::cout << " <= ";
-                if (D != 0)
-                {
-                    D *= -1;
-                    std::cout << D;
-                }
-                else
-                    std::cout << D;
-        }
-        std::cout << "\n";
-
-        // Выводим точки, принадлежащие плоскости
-        if (vertices_of_the_plane[i].size() != 0)
-            std::cout << "Vertices: ";
-        for (int j=0; j < vertices_of_the_plane[i].size(); ++j)
-        {
-            std::cout << vertices_of_the_plane[i][j];
-            if (j != (vertices_of_the_plane[i].size() - 1))
-                std::cout << ", ";
-            else
-                std::cout << "\n";
-        }
-
-        // Выведем рёбра, принадлежащие плоскости
-        if (vertices_of_the_plane[i].size() > 1)
-        {
-            std::cout << "Edges: ";
-        }
-        for (int j=0; j<vertices_of_the_plane[i].size(); ++j)
-        {
-            if ((j != 0) && (j+1 != vertices_of_the_plane.size()) && (
-                j != vertices_of_the_plane[i].size()-1))
-            {
-                std::cout << ", ";
-            }
-            for (int k=j+1; k<vertices_of_the_plane[i].size(); ++k)
-            {
-                std::cout << vertices_of_the_plane[i][j] <<
-                vertices_of_the_plane[i][k];
-                if (k != (vertices_of_the_plane[i].size()-1))
-                {
-                    std::cout << ", ";
-                }
-            }
-        }
-        std::cout << "\n";
-    }
-}
-
-
-// Функция, реализующая определение пересекаются многранники или нет
-void collision_detection(std::vector<struct name_point> vertices_1,
-                         std::vector<struct name_point> vertices_2)
-{
-        bool flag = false;
-        struct name_point tmp_1, tmp_2;
-        struct point point_1, point_2;
-        float x1, y1, z1, x2, y2, z2;
-
-        // Если A - B = (0,0,0) - многогранники пересекаются
-        for (int i=0; i<vertices_1.size(); ++i)
-        {
-            tmp_1 = vertices_1[i];
-            point_1 = tmp_1.point_;
-            x1 = point_1.x;
-            y1 = point_1.y;
-            z1 = point_1.z;
-            if (flag)
-                break;
-            for (int j=0; j<vertices_2.size(); ++j)
-            {
-                tmp_2 = vertices_2[j];
-                point_2 = tmp_2.point_;
-                x2 = point_2.x;
-                y2 = point_2.y;
-                z2 = point_2.z;
-
-                if ((fabs((x1 - x2)) == 0) && ((fabs(y1 - y2)) == 0) && ((fabs(z1 - z2)) == 0))
-                {
-                    flag = true;
-                    break;
-                }
-
-            }
-        }
-
-        if (flag == false)
-        {
-            // Если B - A = (0,0,0) - многранники пересекаются
-            for (int i=0; i<vertices_2.size(); ++i)
-            {
-                tmp_1 = vertices_2[i];
-                point_1 = tmp_1.point_;
-                x1 = point_1.x;
-                y1 = point_1.y;
-                z1 = point_1.z;
-                if (flag)
-                    break;
-                for (int j=0; j<vertices_1.size(); ++j)
-                {
-                    tmp_2 = vertices_1[j];
-                    point_2 = tmp_2.point_;
-                    x2 = point_2.x;
-                    y2 = point_2.y;
-                    z2 = point_2.z;
-
-                    if ((fabs((x1 - x2)) == 0) && ((fabs(y1 - y2)) == 0) && ((fabs(z1 - z2)) == 0))
-                    {
-                        flag = true;
-                        break;
-                    }
-
-                }
-            }
-        }
-
-        // Подаем на выход сообщение об обнаруженной коллизии
-        if (flag)
-        {
-            std::cout << "\nThe polygons intersect\n";
-        }
-        else
-        {
-            std::cout << "\nThe polygons do not intersect\n";
-        }
-}
 
 
 int main(int argc, char* argv[])
 {
-    char buff, buff1, buff2;
-    std::vector <struct point> points, points1, points2, vertices1, vertices2, vertices;
-    int number_of_vertex, number_of_vertex1, number_of_vertex2,
-    number_of_planes, number_of_planes1, number_of_planes2;
-    struct point current_point; struct plane current_plane;
-    std::vector <struct plane> equation_of_the_plane, equation_of_the_plane1, equation_of_the_plane2;
-    std::vector <struct plane> planes, planes1, planes2;
-    float A, B, C, D;
-    std::vector<struct name_point> vertices_and_name, vertices_and_name1, vertices_and_name2;
+    int n,d,pos;
+    long long int det;
+    string line;
+    char buff;
 
-    setlocale(0, "");
+    if (argc < 2)
+        return 0;
 
-    // Пользователь не ввёл имя файла ==> ввод с консоли
-    if (argc <= 1)
+    // РћС‚РєСЂС‹РІР°РµРј С„Р°Р№Р»
+    std::ifstream fin;
+    fin.open(argv[1]);
+
+    // РЎС‡РёС‚Р°РµРј СЃС‚СЂРѕРєСѓ, СЃРѕРґРµСЂР¶Р°С‰СѓСЋ СЂР°Р·РјРµСЂ РјР°С‚СЂРёС†С‹
+    getline(fin, line);
+
+    // РџРѕР»СѓС‡РёРј РёР· СЃС‚СЂРѕРєРё СЂР°Р·РјРµСЂ РјР°С‚СЂРёС†С‹, РїСЂРµРѕР±СЂР°Р·РѕРІР°РІ РІ С†РµР»РѕРµ С‡РёСЃР»Рѕ
+    for (pos=0; pos<line.size(); pos++)
     {
-        // Считаем формат
-        std::cin >> buff;
+        if (line[pos] == '=')
+            break;
+    }
+    d = 0;
+    n = 0;
+    for (int i=line.size()-1; i>pos+1; i--)
+    {
+        if (d != 0)
+            n += ((line[i]-'0')*d);
+        else
+            n += (line[i]-'0');
+        if (d == 0)
+            d = 10;
+        else
+            d *= 10;
+    }
 
-        // (формат V) - множество точек
-        if (buff == 'V')
-        {
-            // Считаем количество точек, координаты,
-            // запишем их в вектор
-            std::cin >> number_of_vertex;
-            for (int i=0; i<number_of_vertex; ++i)
-            {
-                std::cin >> current_point.x;
-                std::cin >> current_point.y;
-                std::cin >> current_point.z;
-                points.push_back(current_point);
-            }
-        }
+    vector <vector <pair <long long int, long long int>>> matrix(n, vector<pair<long long int, long long int>>(n));
+    vector <vector <string>> matrix_output(n, vector<string>(n));
+    vector <vector<double>> matrix_double(n, vector<double>(n)); // РјР°С‚СЂРёС†Р° РґР»СЏ Р·Р°РґР°РЅРёСЏ b (РґРµР№СЃС‚РІ. С‡РёСЃР»Р°)
+    vector <long long int> denominators;
+    vector <pair<int, int>> positions;
+    pair <int, int> ij;
 
-        // (формат H) - система неравенств
-        if (buff == 'H')
+    long long int zn = -1;
+
+    // РЎС‡РёС‚Р°РµРј РєР°Р¶РґСѓСЋ СЃС‚СЂРѕРєСѓ (Р·РЅР°С‡РµРЅРёСЏ СЌР»РµРјРµРЅС‚РѕРІ РјР°С‚СЂРёС†С‹) РїРѕ РѕС‚РґРµР»СЊРЅРѕСЃС‚Рё
+    line = "";
+    for (int i=0; i<n; ++i)
+    {
+        getline(fin,line);
+        //  РР·РІР»РµС‡РµРј РёР· РєР°Р¶РґРѕР№ СЃС‚СЂРѕРєРё Р·РЅР°С‡РµРЅРёСЏ РїРѕ РїСЂРѕР±РµР»Р°Рј
+        line = ' ' + line + ' ';
+        int pos_1, pos_2,m;
+        pos_1 = pos_2 = m = 0;
+        // pos_1, pos_2 - РїРѕР·РёС†РёРё РїРµСЂРІРѕРіРѕ Рё РІС‚РѕСЂРѕРіРѕ РїСЂРѕР±РµР»РѕРІ СЃРѕРѕС‚РІРµС‚СЃС‚РІРµРЅРЅРѕ
+        for (int j=0; j<line.size(); j++)
         {
-            // Считаем количество плоскостей, запишем коэффициенты
-            // A, B, C, D в вектор
-            std::cin >> number_of_planes;
-            for (int i=0; i<number_of_planes; ++i)
+            if (line[j] == ' ')
             {
-                std::cin >> A >> B >> C >> D;
-                current_plane.A = A;
-                current_plane.B = B;
-                current_plane.C = C;
-                current_plane.D = D;
-                if (D != 0)
+                pos_1 = j;
+                pos_2 = -1;
+                for (int k=pos_1+1; k<line.size(); k++)
                 {
-                    current_plane.D = -D;
+                    if (line[k] == ' ')
+                    {
+                        pos_2 = k;
+                        break;
+                    }
                 }
-                current_plane.sign = -1;
-                planes.push_back(current_plane);
+                // РћР±СЂР°Р±Р°С‚С‹РІР°РµРј РєР°Р¶РґРѕРµ Р·РЅР°С‡РµРЅРёРµ (РјРµР¶РґСѓ РґРІСѓРјСЏ РїСЂРѕР±РµР»Р°РјРё) РѕС‚РґРµР»СЊРЅРѕ
+                if (pos_2 != -1)
+                {   string tmp;
+                    for (int v=pos_1+1; v<pos_2; v++)
+                    {
+                        tmp += line[v];
+                    }
+
+                    int pos_3 = -1, q = -1, flag = 0;
+
+                    for (int ql=0; ql<tmp.size(); ql++)
+                    {
+                        if (tmp[ql] == '/')
+                        {
+                            q = ql;
+                            break;
+                        }
+                    }
+
+                    // РџСЂРѕРІРµСЂРєР° РЅР° РІРѕР·РјРѕР¶РЅСѓСЋ РѕС‚СЂРёС†Р°С‚РµР»СЊРЅРѕСЃС‚СЊ С‡РёСЃР»Р°
+                    if (tmp[0] == '-')
+                    {
+                        flag = 1;
+                    }
+
+                    // РћС‚РґРµР»СЊРЅРѕ РѕР±СЂР°Р±РѕС‚Р°РµРј РєР°Р¶РґСѓСЋ РґСЂРѕР±СЊ, РїРѕР»СѓС‡РёРј С‡РёСЃР»РёС‚РµР»СЊ Рё Р·РЅР°РјРµРЅР°С‚РµР»СЊ
+                    if (q != -1)
+                    {
+                        long long int numerator=0, denominator=0, dec=0;
+
+                        // Р—Р°РїРѕРјРёРЅР°РµРј РїРѕР·РёС†РёСЋ РґСЂРѕР±Рё РІ РјР°С‚СЂРёС†Рµ
+                        ij.first = i;
+                        ij.second = m;
+                        positions.push_back(ij);
+
+                        // РџРѕР»СѓС‡Р°РµРј С‡РёСЃР»РёС‚РµР»СЊ РґСЂРѕР±Рё (СѓС‡РёС‚С‹РІР°СЏ Р·РЅР°Рє)
+                        for (int l=q-1; l>=flag; --l)
+                        {
+                            if (dec != 0)
+                                numerator += ((tmp[l]-'0')*dec);
+                            else
+                                numerator += (tmp[l]-'0');
+                            if (dec == 0)
+                                dec = 10;
+                            else
+                                dec *= 10;
+                        }
+
+                        // РЈРјРЅРѕР¶Р°РµРј С‡РёСЃР»РёС‚РµР»СЊ РЅР° РјРёРЅСѓСЃ 1, РµСЃР»Рё Р·РЅР°Рє РѕС‚СЂРёС†Р°С‚РµР»СЊРЅС‹Р№
+                        if (flag)
+                        {
+                            numerator *= -1;
+                        }
+
+                        // РџРѕР»СѓС‡Р°РµРј Р·РЅР°РјРµРЅР°С‚РµР»СЊ (РёР·РІР»РµРєР°РµРј С‡РёСЃР»Рѕ РїРѕСЃР»Рµ Р·РЅР°РєР° РґСЂРѕР±Рё)
+                        dec = 0;
+                        for (int l=tmp.size()-1; l>q; --l)
+                        {
+                            if (dec != 0)
+                                denominator += ((tmp[l]-'0')*dec);
+                            else
+                                denominator += (tmp[l]-'0');
+                            if (dec == 0)
+                                dec = 10;
+                            else
+                                dec *= 10;
+                        }
+
+                        if (std::find(denominators.begin(), denominators.end(), denominator) == denominators.end())
+                            denominators.push_back(denominator);
+
+                        // Р”РѕР±Р°РІР»СЏРµРј РІ РјР°С‚СЂРёС†Сѓ РІРµС‰РµСЃС‚РІРµРЅРЅРѕРµ Р·РЅР°С‡РµРЅРёРµ
+                        (matrix[i][m]).first = numerator;
+                        (matrix[i][m]).second = denominator;
+                        matrix_output[i][m] = tmp;
+                        matrix_double[i][m] = (double)((double)numerator / (double)denominator);
+                        m++;
+
+                    }
+
+                    // РћР±СЂР°Р±Р°С‚С‹РІР°РµРј СЃР»СѓС‡Р°Р№ С†РµР»РѕРіРѕ С‡РёСЃР»Р°
+                    else
+                    {
+                        long long int num = 0, dec=0;
+                        for (int l=tmp.size()-1; l>=flag; --l)
+                        {
+                            if (dec != 0)
+                                num += ((tmp[l]-'0')*dec);
+                            else
+                                num += (tmp[l]-'0');
+                            if (dec == 0)
+                                dec = 10;
+                            else
+                                dec *= 10;
+                        }
+
+                        if (flag)
+                        {
+                            num *= -1;
+                        }
+
+                        (matrix[i][m]).first = num;
+                        (matrix[i][m]).second = 1;
+                        matrix_output[i][m] = tmp;
+                        matrix_double[i][m] = (double)num;
+                        m++;
+
+                    }
+
+                }
+
             }
         }
     }
-    // Пользователь ввёл имя файла
-    else if (argc == 2)
+
+    // Р’С‹РІРѕРґ СЃС‡РёС‚Р°РЅРЅРѕР№ РјР°С‚СЂРёС†С‹
+    std::cout << "Matrix:\n";
+    for (int i=0; i<n; ++i)
     {
-        std::ifstream fin;
-        fin.open(argv[1]);
-
-        // Считаем формат файла
-        fin >> buff;
-
-        // Формат V - множество точек
-        if (buff == 'V')
+        for (int j=0; j<n; ++j)
         {
-            // Считаем количество точек, координаты,
-            // запишем их в вектор
-            fin >> number_of_vertex;
-            for (int i=0; i<number_of_vertex; ++i)
-            {
-                fin >> current_point.x;
-                fin >> current_point.y;
-                fin >> current_point.z;
-                points.push_back(current_point);
-            }
+            std::cout << matrix_output[i][j] << " ";
         }
-
-        // (формат H) - система неравенств
-        if (buff == 'H')
-        {
-            // Считаем количество плоскостей, запишем коэффициенты
-            // A, B, C, D в вектор
-            fin >> number_of_planes;
-            for (int i=0; i<number_of_planes; ++i)
-            {
-                fin >> A >> B >> C >> D;
-                current_plane.A = A;
-                current_plane.B = B;
-                current_plane.C = C;
-                current_plane.D = D;
-                if (D != 0)
-                {
-                    current_plane.D = -D;
-                }
-                current_plane.sign = 1;
-                planes.push_back(current_plane);
-            }
-        }
-
-        // Закрываем файл
-        fin.close();
+        std::cout << "\n";
     }
-    // Пользователь ввёл имена двух файлов
+
+    // РќР°Р№РґРµРј РќРћРљ РЅРµСЃРєРѕР»СЊРєРёС… С‡РёСЃРµР» (Р·РЅР°РјРµРЅР°С‚РµР»РµР№ РґСЂРѕР±Рё)
+    sort(denominators.begin(), denominators.end());
+    zn = accumulate(denominators.begin(), denominators.end(), 1, lcm_);
+
+    vector <vector <long long int>>  integer_matrix(n, vector <long long int>(n));
+
+    // РџСЂРµРѕР±СЂР°Р·СѓРµРј РєР°Р¶РґС‹Р№ СЌР»РµРјРµРЅС‚ РјР°С‚СЂРёС†С‹. РљР°Р¶РґС‹Р№ СЌР»РµРјРµРЅС‚ Р±СѓРґРµС‚ С†РµР»С‹Рј С‡РёСЃР»РѕРј
+    for (int i=0; i<n; i++)
+    {
+        for (int j=0; j<n; ++j)
+        {
+            integer_matrix[i][j] =  (zn / (matrix[i][j].second)) * (matrix[i][j].first);
+        }
+    }
+
+    // РќР°Р№РґРµРј S1,S2,...,Sn - СЃСѓРјРјС‹ РіР»Р°РІРЅС‹С… РјРёРЅРѕСЂРѕРІ РїРѕСЂСЏРґРєР° K
+    // (РєРѕСЌС„С„РёС†РёРµРЅС‚С‹ С…Р°СЂР°РєС‚РµСЂРёСЃС‚РёС‡РµСЃРєРѕРіРѕ РјРЅРѕРіРѕС‡Р»РµРЅР°)
+    vector <long long int> polynomial(n+1);
+    if (zn == -1)
+        zn = 1;
+    search_for_coefficients(integer_matrix, polynomial, n, zn);
+
+    // РћР±СЂР°Р±РѕС‚Р°РµРј СЃР»СѓС‡Р°Р№, РєРѕРіРґР° РІРѕР·РјРѕР¶РЅС‹ РґСЂРѕР±РЅС‹Рµ Р·РЅР°С‡РµРЅРёСЏ
+    // (С‡С‚РѕР±С‹ РєРѕСЌС„С„РёС†РёРµРЅС‚С‹ СѓСЂР°РІРЅРµРЅРёСЏ Р±С‹Р»Рё С†РµР»С‹РјРё С‡РёСЃР»Р°РјРё)
+    vector <pair<long long int, int>> d_coeff;
+    pair <long long int, int> p;
+    for (int i=0; i<n+1; ++i)
+    {
+        long long poww = 1;
+        for (int j=0; j<i; ++j)
+        {
+            poww *= zn;
+        }
+        long long tmp = abs(polynomial[i]);
+        lldiv_t div_result = lldiv(tmp, poww);
+        if (div_result.rem != 0)
+        {
+            p.first = tmp;
+            p.second = poww;
+            d_coeff.push_back(p);
+        }
+    }
+
+    // РћРїСЂРµРґРµР»СЏРµРј С‡РёСЃР»Рѕ РЅР° РєРѕС‚РѕСЂРѕРµ РЅСѓР¶РЅРѕ РґРѕРјРЅРѕР¶РёС‚СЊ РІСЃРµ РєРѕСЌС„С„РёС†РёРµРЅС‚С‹,
+    // С‡С‚РѕР±С‹ РѕРЅРё Р±С‹Р»Рё С†РµР»С‹РјРё
+    long long int multiplier = 1;
+    if (d_coeff.size() != 0)
+    {
+        multiplier = zn;
+        for (int i=0; i<d_coeff.size(); ++i)
+        {
+            for (int j=0; j<100; ++j)
+            {
+                pair <long long int, int> tmp = d_coeff[i];
+                long double x = (long double)tmp.first;
+                long double y = (long double)multiplier / (long double)tmp.second;
+                long double z = fmodl(x,y);
+                if (z == 0)
+                {
+                    break;
+                }
+                else
+                {
+                    multiplier *= zn;
+                }
+            }
+        }
+    }
+
+    // РџСЂРµРѕР±СЂР°Р·СѓРµРј РІСЃРµ РєРѕСЌС„С„РёС†РёРµРЅС‚С‹ РјРЅРѕРіРѕС‡Р»РµРЅР° РІ С†РµР»С‹Рµ С‡РёСЃР»Р°
+    vector <long long int> polynom(n+1);
+    long long int st = 1;
+    for (int i=0; i<n+1; i++)
+    {
+        long double k = (long double)multiplier / (long double)st;
+        polynom[i] = (long long int) (k*polynomial[i]);
+        st *= zn;
+    }
+
+    // Р’С‹РІРѕРґ С…Р°СЂР°РєС‚РµСЂРёСЃС‚РёС‡РµСЃРєРѕРіРѕ РјРЅРѕРіРѕС‡Р»РµРЅР°
+    output_polynom(polynom, multiplier, n);
+
+    // РќР°Р№РґРµРј РІСЃРµ РґРµР»РёС‚РµР»Рё СЃРІРѕР±РѕРґРЅРѕРіРѕ С‡Р»РµРЅР°
+    vector <long long int> divisors_a0;
+    long long int a0 = abs(polynom[n]);
+    find_divisors(divisors_a0, a0);
+
+    // РќР°Р№РґРµРј РІСЃРµ РґРµР»РёС‚РµР»Рё СЃС‚Р°СЂС€РµРіРѕ РєРѕСЌС„С„РёС†РёРµРЅС‚Р°
+    vector <long long int> divisors_an;
+    long long int an = abs(polynom[0]);
+    find_divisors(divisors_an, an);
+
+    // РќР°Р№РґРµРј РІСЃРµ РІРѕР·РјРѕР¶РЅС‹Рµ РєРѕСЂРЅРё РїРѕ С‚РµРѕСЂРµРјРµ Рѕ СЂР°С†РёРѕРЅР°Р»СЊРЅС‹С… РєРѕСЂРЅСЏС… РїРѕР»РёРЅРѕРјР°.
+    // p/q, РіРґРµ p - РґРµР»РёС‚РµР»СЊ a0, q - РґРµР»РёС‚РµР»СЊ an
+    vector <long double> divisors;
+    if (divisors_a0.size() != 0)
+    {
+        for (int i=0; i<divisors_a0.size(); ++i)
+        {
+            long double x = (long double) divisors_a0[i];
+            for (int j=0; j<divisors_an.size(); ++j)
+            {
+                long double y = (long double) divisors_an[j];
+                long double div = x / y;
+                divisors.push_back(div);
+                divisors.push_back(-div);
+            }
+        }
+    }
+    // Р”РѕРїРѕР»РЅРёС‚РµР»СЊ СЂР°СЃСЃРјРѕС‚СЂРёРј СЃР»СѓС‡Р°Р№, РєРѕРіРґР° СЃРІРѕР±РѕРґРЅС‹Р№ РєРѕСЌС„С„РёС†РёРµРЅС‚ СЂР°РІРµРЅ 0
+    // Р’ С‚Р°РєРѕРј СЃР»СѓС‡Р°Рµ СЂР°СЃСЃРјРѕС‚СЂРёРј РІСЃРµ РІРѕР·РјРѕР¶РЅС‹Рµ РґРµР№СЃС‚РІРёС‚РµР»СЊРЅС‹Рµ РєРѕСЂРЅРё 0, +-1,
+    // Р° С‚Р°РєР¶Рµ РґРµР»РёС‚РµР»Рё РІСЃРµС… РєРѕСЌС„С„РёС†РёРµРЅС‚РѕРІ РїРѕР»РёРЅРѕРјР°
     else
     {
-        std::ifstream fin;
-
-        // Открываем первый файл
-        fin.open(argv[1]);
-        // Считаем формат файла
-        fin >> buff1;
-        // Формат V - множество точек
-        if (buff1 == 'V')
+        divisors.push_back(0);
+        divisors.push_back(-1);
+        divisors.push_back(1);
+        for (int i=0; i<polynom.size(); ++i)
         {
-            // Считаем количество точек, координаты,
-            // запишем их в вектор
-            fin >> number_of_vertex1;
-            for (int i=0; i<number_of_vertex1; ++i)
+            long long int coefficient = polynom[i];
+            vector <long long int> divisors_coefficient;
+            find_divisors(divisors_coefficient, coefficient);
+            for (int j=0; j<divisors_coefficient.size(); ++j)
             {
-                fin >> current_point.x;
-                fin >> current_point.y;
-                fin >> current_point.z;
-                points1.push_back(current_point);
-            }
-        }
-        // (формат H) - система неравенств
-        if (buff1 == 'H')
-        {
-            // Считаем количество плоскостей, запишем коэффициенты
-            // A, B, C, D в вектор
-            fin >> number_of_planes1;
-            for (int i=0; i<number_of_planes1; ++i)
-            {
-                fin >> A >> B >> C >> D;
-                current_plane.A = A;
-                current_plane.B = B;
-                current_plane.C = C;
-                current_plane.D = D;
-                if (D != 0)
+                // Р”РѕР±Р°РІР»СЏРµРј РІ СЃРїРёСЃРѕРє РІРѕР·РјРѕР¶РЅС‹С… РєРѕСЂРЅРµР№ С‚РѕР»СЊРєРѕ СѓРЅРёРєР°Р»СЊРЅС‹Рµ Р·РЅР°С‡РµРЅРёСЏ
+                if (find(divisors.begin(), divisors.end(), divisors_coefficient[j]) == divisors.end())
                 {
-                    current_plane.D = -D;
+                    divisors.push_back(divisors_coefficient[j]);
                 }
-                current_plane.sign = 1;
-                planes1.push_back(current_plane);
             }
         }
-        // Закрываем файл
-        fin.close();
-
-        // Открываем второй файл
-        fin.open(argv[2]);
-        // Считаем формат файла
-        fin >> buff2;
-        // Формат V - множество точек
-        if (buff2 == 'V')
-        {
-            // Считаем количество точек, координаты,
-            // запишем их в вектор
-            fin >> number_of_vertex2;
-            for (int i=0; i<number_of_vertex2; ++i)
-            {
-                fin >> current_point.x;
-                fin >> current_point.y;
-                fin >> current_point.z;
-                points2.push_back(current_point);
-            }
-        }
-        // (формат H) - система неравенств
-        if (buff2 == 'H')
-        {
-            // Считаем количество плоскостей, запишем коэффициенты
-            // A, B, C, D в вектор
-            fin >> number_of_planes2;
-            for (int i=0; i<number_of_planes2; ++i)
-            {
-                fin >> A >> B >> C >> D;
-                current_plane.A = A;
-                current_plane.B = B;
-                current_plane.C = C;
-                current_plane.D = D;
-                if (D != 0)
-                {
-                    current_plane.D = -D;
-                }
-                current_plane.sign = 1;
-                planes2.push_back(current_plane);
-            }
-        }
-        // Закрываем файл
-        fin.close();
     }
 
-
-    // Рассматриваем случай, когда пользователь не указал имя файла
-    // (ввод с консоли), или файл один
-    if (argc <= 2)
+    // РќР°Р№РґРµРј РІСЃРµ СЂР°С†РёРѕРЅР°Р»СЊРЅС‹Рµ РєРѕСЂРЅРё РјРЅРѕРіРѕС‡Р»РµРЅР° F(x) = 0
+    vector <double> roots;
+    for (int i=0; i<divisors.size(); ++i)
     {
-        // На вход подано множество точек
-        if (buff == 'V')
+        double root = divisors[i];
+        double z = 0;
+        for (int j=0; j<n+1; ++j)
         {
-            // Выводим координаты считанных точек в поток
-            std::cout << "\nCoordinates of the points:\n";
-            for (int i=0; i<number_of_vertex; ++i)
-            {
-                current_point = points[i];
-                std::cout << current_point.x << " " <<
-                current_point.y << " " << current_point.z << "\n";
-            }
-            std::cout << "\n";
-
-            // Строим выпуклую оболочку
-            build_a_polyhedron(number_of_vertex, points, equation_of_the_plane);
-            // Проверяем случай, когда в системе менее 4 неравенств
-            // (в многраннике не может быть менее 4 граней)
-            if (equation_of_the_plane.size() < 4)
-            {
-                std::cout << "There are less than 4 inequalities in the system\n";
-                return 0;
-            }
-            // Выводим систему неравенств
-            output_inequalities(equation_of_the_plane);
-
-            // Учитываю знак: если неравенство было со знаком >=, то меняю
-            // коэффициенты на противоположный, чтобы получить неравенство вида <=
-            std::vector <struct plane> equation_of_the_plane_tmp(equation_of_the_plane.size());
-            for (int i=0; i<equation_of_the_plane.size(); ++i)
-            {
-               struct plane plane_tmp = equation_of_the_plane[i];
-               if (plane_tmp.sign == 1)
-               {
-                   plane_tmp.A = -1*plane_tmp.A;
-                   plane_tmp.B = -1*plane_tmp.B;
-                   plane_tmp.C = -1*plane_tmp.C;
-                   plane_tmp.D = -1*plane_tmp.D;
-               }
-               equation_of_the_plane_tmp[i] = plane_tmp;
-            }
-
-            // Находим вершины многранника (задание B1)
-            vertex_search(equation_of_the_plane_tmp, equation_of_the_plane_tmp.size(), vertices);
-            // Выводим вершины многранника в поток
-            output_vertices(vertices, vertices_and_name);
-            // Построим полиэдральный граф двумя способами
-            graph_construction_and_output(equation_of_the_plane, vertices_and_name);
+            z += polynom[j]*pow(root, (n-j));
         }
-
-        // На вход подана система неравенств
-        if (buff == 'H')
+        if (IsZero(z))
         {
-            // Выводим её в поток форматированном виде
-            output_inequalities(planes);
-            // Находим вершины многогранника
-            vertex_search(planes, number_of_planes, vertices);
-            // Выводим вершины многранника в поток
-            output_vertices(vertices, vertices_and_name);
-            // Построим полиэдральный граф двумя способами
-            graph_construction_and_output(planes, vertices_and_name);
+            if (find(roots.begin(), roots.end(), root) == roots.end())
+            {
+                roots.push_back(root);
+            }
         }
     }
-    // Рассматриваем случай, когда пользователь указал
-    // два файла (задание B3)
+
+    // Р’С‹РІРѕРґ СЂР°С†РёРѕРЅР°Р»СЊРЅС‹С… РєРѕСЂРЅРµР№
+    if (roots.size() != 0)
+    {
+        std::cout << "\nRational eigenvalues:\n";
+        for (int i=0; i<roots.size(); ++i)
+        {
+            std::cout << "x_" << i+1 << " = " <<  roots[i] << "\n";
+        }
+        std::cout << "\n";
+    }
     else
     {
-        // 1 файл содержит множество точек
-        if (buff1 == 'V')
-        {
-            // Выводим координаты считанных точек в поток
-            std::cout << "\nCoordinates of the points:\n";
-            for (int i=0; i<number_of_vertex1; ++i)
-            {
-                current_point = points1[i];
-                std::cout << current_point.x << " " <<
-                current_point.y << " " << current_point.z << "\n";
-            }
-            std::cout << "\n";
-
-            // Строим выпуклую оболочку
-            build_a_polyhedron(number_of_vertex1, points1, equation_of_the_plane1);
-            // Проверяем случай, когда в системе менее 4 неравенств
-            // (в многраннике не может быть менее 4 граней)
-            if (equation_of_the_plane1.size() < 4)
-            {
-                std::cout << "There are less than 4 inequalities in the system\n";
-                return 0;
-            }
-            output_inequalities(equation_of_the_plane1);
-
-            // Учитываю знак: если неравенство было со знаком >=, то меняю
-            // коэффициенты на противоположный, чтобы получить неравенство вида <=
-            std::vector <struct plane> equation_of_the_plane_tmp_1(equation_of_the_plane1.size());
-            for (int i=0; i<equation_of_the_plane1.size(); ++i)
-            {
-               struct plane plane_tmp = equation_of_the_plane1[i];
-               if (plane_tmp.sign == 1)
-               {
-                   plane_tmp.A = -1*plane_tmp.A;
-                   plane_tmp.B = -1*plane_tmp.B;
-                   plane_tmp.C = -1*plane_tmp.C;
-                   plane_tmp.D = -1*plane_tmp.D;
-               }
-               equation_of_the_plane_tmp_1[i] = plane_tmp;
-            }
-
-            // Находим вершины многранника (задание B1)
-            vertex_search(equation_of_the_plane_tmp_1, equation_of_the_plane_tmp_1.size(), vertices1);
-            // Выводим вершины многранника в поток
-            output_vertices(vertices1, vertices_and_name1);
-            // Построим полиэдральный граф двумя способами
-            graph_construction_and_output(equation_of_the_plane1, vertices_and_name1);
-        }
-        // 1 файл содержит систему неравенств
-        if (buff1 == 'H')
-        {
-            // Выводим систему неравенств в поток в форматированном виде
-            output_inequalities(planes1);
-            // Находим вершины многогранника
-            vertex_search(planes1, number_of_planes1, vertices1);
-            // Выводим вершины многранника в поток
-            output_vertices(vertices1, vertices_and_name1);
-            // Построим полиэдральный граф двумя способами
-            graph_construction_and_output(planes1, vertices_and_name1);
-        }
-        // 2 файл содержит множество точек
-        if (buff2 == 'V')
-        {
-            // Выводим координаты считанных точек в поток
-            std::cout << "\nCoordinates of the points:\n";
-            for (int i=0; i<number_of_vertex2; ++i)
-            {
-                current_point = points2[i];
-                std::cout << current_point.x << " " <<
-                current_point.y << " " << current_point.z << "\n";
-            }
-            std::cout << "\n";
-
-            // Строим выпуклую оболочку
-            build_a_polyhedron(number_of_vertex2, points2, equation_of_the_plane2);
-            // Проверяем случай, когда в системе менее 4 неравенств
-            // (в многраннике не может быть менее 4 граней)
-            if (equation_of_the_plane2.size() < 4)
-            {
-                std::cout << "There are less than 4 inequalities in the system\n";
-                return 0;
-            }
-            output_inequalities(equation_of_the_plane2);
-
-            // Учитываю знак: если неравенство было со знаком >=, то меняю
-            // коэффициенты на противоположный, чтобы получить неравенство вида <=
-            std::vector <struct plane> equation_of_the_plane_tmp_2(equation_of_the_plane2.size());
-            for (int i=0; i<equation_of_the_plane2.size(); ++i)
-            {
-               struct plane plane_tmp = equation_of_the_plane2[i];
-               if (plane_tmp.sign == 1)
-               {
-                   plane_tmp.A = -1*plane_tmp.A;
-                   plane_tmp.B = -1*plane_tmp.B;
-                   plane_tmp.C = -1*plane_tmp.C;
-                   plane_tmp.D = -1*plane_tmp.D;
-               }
-               equation_of_the_plane_tmp_2[i] = plane_tmp;
-            }
-
-            // Находим вершины многранника (задание B1)
-            vertex_search(equation_of_the_plane_tmp_2, equation_of_the_plane_tmp_2.size(), vertices2);
-            // Выводим вершины многранника в поток
-            output_vertices(vertices2, vertices_and_name2);
-            // Построим полиэдральный граф двумя способами
-            graph_construction_and_output(equation_of_the_plane2, vertices_and_name2);
-        }
-        // 2 файл содержит систему неравенств
-        if (buff2 == 'H')
-        {
-            // Выводим систему неравенств в поток в форматированном виде
-            output_inequalities(planes2);
-            // Находим вершины многогранника
-            vertex_search(planes2, number_of_planes2, vertices2);
-            // Выводим вершины многранника в поток
-            output_vertices(vertices2, vertices_and_name2);
-            // Построим полиэдральный граф двумя способами
-            graph_construction_and_output(planes2, vertices_and_name2);
-        }
-
-        // Определяем, пересекаются два многранника или нет (задание B3)
-        collision_detection(vertices_and_name1, vertices_and_name2);
+        std::cout << "\nThere are no rational roots\n";
     }
 
+    //******************************Р—РђР”РђРќРР• B******************************************//
+    //********************************************************************************//
+
+
+    // Р”Р»СЏ РєР°Р¶РґРѕРіРѕ РєРѕСЂРЅСЏ С„РѕСЂРјРёСЂСѓРµРј РјР°С‚СЂРёС†Сѓ, (РІС‹С‡РёС‚Р°СЏ Р·РЅР°С‡РµРЅРёРµ
+    // РєРѕСЂРЅСЏ РёР· СЌР»РµРјРµРЅС‚РѕРІ, СЃС‚РѕСЏС‰РёС… РЅР° РіР»Р°РІРЅРѕР№ РґРёР°РіРѕРЅР°Р»Рё) +
+    // РґРѕРјРЅРѕР¶Р°РµРј РІСЃРµ СЌР»РµРјРµРЅС‚С‹ РЅР° РќРћРљ Р·РЅР°РјРµРЅР°С‚РµР»РµР№, С‡С‚РѕР±С‹ РјР°С‚СЂРёС†Р° СЃРѕСЃС‚РѕСЏР»Р°
+    // РёР· С†РµР»С‹С… С‡РёСЃРµР»
+
+    vector<vector <long long int>> C(n, vector <long long int>(n));
+    vector <vector<double>> D(n, vector<double>(n));
+    int poss = 0;
+
+    std::cout << "Eigenspaces:\n";
+    for (int i=0; i<roots.size(); ++i)
+    {
+        double root = roots[i];
+
+        vector <vector<long long int>> matrix_wr(n, vector <long long int>(n));
+
+        for (int j=0; j<n; ++j)
+        {
+            for (int k=0; k<n; ++k)
+            {
+                // Р­Р»РµРјРµРЅС‚ СЃС‚РѕРёС‚ РЅР° РіР»Р°РІРЅРѕР№ РґРёР°РіРѕРЅР°Р»Рё ==> РІС‹С‡РёС‚Р°РµРј РёР· РЅРµРіРѕ Р·РЅР°С‡РµРЅРёРµ РєРѕСЂРЅСЏ
+                if (j == k)
+                {
+                    if (((matrix[j][k]).second) == 1)
+                    {
+                        matrix_wr[j][k] = ((matrix[j][k]).first)*zn - root*zn;
+                    }
+                    else
+                    {
+                        matrix_wr[j][k] = ((matrix[j][k]).first)*zn/((matrix[j][k]).second) - root*zn;
+                    }
+                }
+                // Р­Р»РµРјРµРЅС‚ РЅРµ СЃС‚РѕРёС‚ РЅР° РіР»Р°РІРЅРѕР№ РґРёР°РіРѕРЅР°Р»Рё ==> РґРѕРјРЅРѕР¶Р°РµРј РµРіРѕ РЅР° РќРћРљ РІСЃРµС… Р·РЅР°РјРµРЅР°С‚РµР»РµР№
+                else
+                {
+                    if (((matrix[j][k]).second) == 1)
+                    {
+                        matrix_wr[j][k] = ((matrix[j][k]).first)*zn;
+                    }
+                    else
+                    {
+                        matrix_wr[j][k] = ((matrix[j][k]).first)*zn/((matrix[j][k]).second);
+                    }
+                }
+            }
+        }
+
+        // Р РµС€Р°РµРј РЎР›РђРЈ РјРµС‚РѕРґРѕРј Р“Р°СѓСЃСЃР°
+        gauss(matrix_wr, n);
+
+        // РџРѕР»СѓС‡РёРј С„СѓРЅРґР°РјРµРЅС‚Р°Р»СЊРЅСѓСЋ СЃРёСЃС‚РµРјСѓ СЂРµС€РµРЅРёР№
+        // Р¤РѕСЂРјРёСЂСѓРµРј Р»РёРЅРµР№РЅСѓСЋ РѕР±РѕР»РѕС‡РєСѓ
+
+        vector <vector <long long int>> span;
+
+        create_span(matrix_wr, n, span, zn);
+
+        // Р’С‹РІРѕРґ Р»РёРЅРµР№РЅРѕР№ РѕР±РѕР»РѕС‡РєРё
+        if (span.size() != 0)
+        {
+            std::cout << "L(" << root << ") = span ( ";
+
+            for (int k=0; k<span.size(); ++k)
+            {
+                if (poss >= n)
+                    break;
+                D[poss][poss] = root;
+                for (int m=0; m<n; ++m)
+                {
+                    C[m][poss] = span[k][m];
+                }
+                poss++;
+                std::cout << "(";
+                for (int m=0; m<n; ++m)
+                {
+                    std::cout << span[k][m];
+                    if (m != n-1)
+                    {
+                        std::cout << ", ";
+                    }
+                }
+                std::cout << ")";
+                if (k != span.size()-1)
+                {
+                    std::cout << ", ";
+                }
+
+            }
+            std::cout << " )\n";
+
+        }
+
+    }
+
+    if (poss != n)
+    {
+        std::cout << "\nThe matrix decomposition could not be constructed\n";
+    }
+    else
+    {
+        std::cout << "Eigendecomposition of a matrix:\n A = C D C^(-1)\n";
+        std::cout << "C:\n";
+        for (int k=0; k<n; ++k)
+        {
+            for (int m=0; m<n; ++m)
+            {
+                std::cout << C[k][m] << " ";
+            }
+            std::cout << "\n";
+        }
+        std::cout << "D:\n";
+        for (int k=0; k<n; ++k)
+        {
+            for (int m=0; m<n; ++m)
+            {
+                std::cout << D[k][m] << " ";
+            }
+            std::cout << "\n";
+        }
+
+        std::cout << "C^(-1):\n";
+
+        // РќР°Р№РґРµРј РѕР±СЂР°С‚РЅСѓСЋ Рє C РјР°С‚СЂРёС†Сѓ, С‚СЂР°РЅСЃРїРѕРЅРёСЂРѕРІР°РІ СЃРѕСЋР·РЅСѓСЋ РјР°С‚СЂРёС†Сѓ
+        long long** matrix_tmp = new long long* [n];
+        for (int i = 0; i < n; i++)
+        {
+            matrix_tmp[i] = new long long[n];
+        }
+        for (int i=0; i<n; ++i)
+        {
+            for (int j=0; j<n; ++j)
+            {
+                matrix_tmp[i][j] = C[i][j];
+            }
+        }
+        det = determinant(matrix_tmp, n);
+        //std::cout << "det = " << det << "\n";
+
+        // РќР°Р№РґРµРј СЃРѕСЋР·РЅСѓСЋ РјР°С‚СЂРёС†Сѓ
+        long long** union_matrix = new long long* [n];
+        for (int i = 0; i < n; i++)
+        {
+            union_matrix[i] = new long long[n];
+        }
+
+        long long** tmp_m = new long long* [n-1];
+        for (int i=0; i<n-1; i++)
+        {
+            tmp_m[i] = new long long[n-1];
+        }
+
+        long long int det_tmp;
+
+        for (int i=0; i<n; ++i)
+        {
+            for (int j=0; j<n; ++j)
+            {
+
+                int pos_i = 0;
+                int pos_j = 0;
+
+                for (int k=0; k<n; ++k)
+                {
+                    if (k != i)
+                    {
+                        for (int m=0; m<n; ++m)
+                        {
+                            if (m != j)
+                            {
+                                tmp_m[pos_i][pos_j] = C[k][m];
+                                pos_j++;
+                            }
+                        }
+                        pos_i++;
+                        pos_j=0;
+
+                        det_tmp = determinant(tmp_m, n-1);
+
+                        //std::cout << "-------\n";
+                        //std::cout << "C = " << C[i][j] << "\n";
+                        //for (int l=0; l<n-1; ++l)
+                        //{
+                            //for (int s=0; s<n-1; ++s)
+                            //{
+                                //std::cout << tmp_m[l][s] << " ";
+                            //}
+                            //std::cout << "\n";
+                        //}
+                        //std::cout << det_tmp << "\n";
+                        //std::cout << "-------\n\n";
+
+                        if ((i+j) % 2 != 0)
+                        {
+                            det_tmp *= -1;
+                        }
+                        union_matrix[i][j] = det_tmp;
+                    }
+                }
+
+
+            }
+
+        }
+
+        for (int i=0; i<n; ++i)
+        {
+            for (int j=0; j<n; ++j)
+            {
+                std::cout << union_matrix[j][i] << " ";
+            }
+            std::cout << "\n";
+        }
+
+    }
+
+
+    // Р—Р°РєСЂС‹РІР°РµРј С„Р°Р№Р»
+    fin.close();
     return 0;
 }
